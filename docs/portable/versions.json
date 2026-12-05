@@ -1,8 +1,26 @@
 {
   "schema": 1,
   "latest": "2.3.4",
-  "latestBeta": "2.4.0-beta.10",
+  "latestBeta": "2.4.0-beta.11",
   "versions": [
+    {
+      "version": "2.4.0-beta.11",
+      "channel": "beta",
+      "date": "2026-12-05",
+      "notes": "Beta 11: rendimiento. El tope de 120 FPS ya entrega ~120 en monitores de 144 Hz (antes 72) y el modo puntual no tiene tirones: métricas del haz cada 110 ms, máscara de huella acotada y patrón cuantizado en un Web Worker.",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/BeamLabLEO-2.4.0-beta.11.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/BeamLabLEO-2.4.0-beta.11-portable.zip",
+      "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.4.0-beta.11",
+      "downloads": {
+        "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/beamlab-leo.exe",
+        "windowsInstaller": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/BeamLab.LEO_2.4.0-beta.11_x64-setup.exe",
+        "linuxAppImage": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/BeamLab.LEO_2.4.0-beta.11_amd64.AppImage",
+        "linuxDeb": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/BeamLab.LEO_2.4.0-beta.11_amd64.deb",
+        "macDmg": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.11/BeamLab.LEO_2.4.0-beta.11_aarch64.dmg"
+      },
+      "size": 5088120,
+      "sha256": "0f3c098da5bb6d2ea601cc2817bf34b0c4a3b7d130ae8cfc8e9f85f470df7dc8"
+    },
     {
       "version": "2.4.0-beta.10",
       "channel": "beta",

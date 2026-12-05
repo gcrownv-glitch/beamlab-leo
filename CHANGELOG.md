@@ -2,6 +2,15 @@
 
 Todas las modificaciones relevantes de BeamLab LEO.
 
+## [2.4.0-beta.11] — 2026-12-05 (pre-release)
+
+Rendimiento.
+
+- **Límite de FPS:** el plazo del siguiente cuadro avanza desde el plazo anterior y no desde el instante actual. Antes, con el tope en 120 en un monitor de 144 Hz se dibujaba uno de cada dos cuadros (72 FPS). Ahora salen ~120.
+- **Modo puntual sin tirones:** las métricas del haz se refrescan cada 110 ms mientras solo se reapunta. La máscara de la huella evalúa solo el recuadro (u, v) que puede contenerla y da el mismo mapa. El patrón cuantizado (rejilla 97×97, cortes y directividades) se calcula en un Web Worker.
+- En el modo puntual a 3440×1440 y sin límite de FPS, el peor cuadro baja de unos 50 ms a unos 22 ms y no queda ninguno por encima de 33 ms.
+- 93 pruebas.
+
 ## [2.4.0-beta.10] — 2026-12-05 (pre-release)
 
 Correcciones de la auditoría de la beta 9.

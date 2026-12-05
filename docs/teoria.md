@@ -473,7 +473,7 @@ El modo global, con $G\approx3{,}5$ dBi, baja mucho el C/N₀: la misma potencia
 
 ## 6. Validación
 
-Las 88 pruebas de `npm test` comprueban, entre otras cosas:
+Las 93 pruebas de `npm test` comprueban, entre otras cosas:
 
 | Prueba | Resultado esperado |
 |---|---|

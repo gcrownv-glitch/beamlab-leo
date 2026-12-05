@@ -121,7 +121,7 @@ El motor recibe el estado, propaga la órbita, calcula el patrón y los haces, y
 npm test
 ```
 
-Son 88 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de antena, arreglo y taper, cuantización, síntesis, enlace bidireccional con umbrales ETSI y roll-off, presupuesto, escenarios LTE/5G y laboratorio. `npm run lint` pasa ESLint.
+Son 93 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de antena, arreglo y taper, cuantización, síntesis, limitador de FPS, enlace bidireccional con umbrales ETSI y roll-off, presupuesto, escenarios LTE/5G y laboratorio. `npm run lint` pasa ESLint.
 
 En GitHub Actions, `ci.yml` corre lint, tipos, pruebas, build y `cargo check` en cada pull request y en `main`. El build de Tauri (`desktop.yml`) se compila para Ubuntu, Windows y macOS ARM al subir una etiqueta `v*`. Las acciones están fijadas por SHA.
 

@@ -8,11 +8,11 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 |---|---|
 | **Repositorio** | `beamlab-leo` |
 | **Commit base auditado** | `25ce657` (`main`, v2.3.4) |
-| **Versión declarada en manifiestos** | `2.4.0-beta.10` *(correcciones de la auditoría de la beta 9: umbrales MODCOD ETSI en Es/N0 con roll-off, potencia propia del escenario C, Tauri opener y guardado binario, CI con lint y `cargo check`, CSP en Pages y descargas 2.3.x restauradas; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
+| **Versión declarada en manifiestos** | `2.4.0-beta.11` *(rendimiento: limitador de FPS corregido para monitores de 144 Hz y modo puntual sin tirones con el cálculo cuantizado en un Web Worker; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
 | **Puntos de recuperación estables** | `stable/v2.3.4-orig` (`25ce657`, v2.3.4 original) · `stable/v2.3.4-tramo2` y tag `checkpoint-tramo-2` (`62d3b68`, Tramos 0–2) · tag/Release `v2.3.4` intacto en GitHub |
-| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.10`) |
-| **Última actualización** | `2026-12-05T02:15:00-05:00` (`2026-12-05T07:15:00Z`) |
-| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **17 archivos / 88 pruebas aprobadas** · `eslint .` sin errores |
+| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.11`) |
+| **Última actualización** | `2026-12-05T15:00:00-05:00` (`2026-12-05T20:00:00Z`) |
+| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **18 archivos / 93 pruebas aprobadas** · `eslint .` sin errores |
 
 ---
 
@@ -44,7 +44,8 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 | **Perfiles Reales, Ruta LEO & Tierra 4K / Beta 7** | `a5ece3d` | `2026-11-26T08:52:00-05:00` (`13:52:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Perfiles reales de servicio (`#strict-service` + modo laboratorio), autoapuntado dinámico LEO en ruta con 50 ciudades (`WORLD_CITIES`), cono operativo `≥ 25°`, roles DTH/HTS Amazonas y textura NASA Blue Marble 4K (`2.4.0-beta.7`) |
 | **Sección Escenarios LTE/5G (Informe Quilca) / Beta 8** | `af82d1d` | `2026-11-26T10:19:00-05:00` (`15:19:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Nueva sección dedicada **Escenarios** (`#scenarios-drawer`) con Escenario A (Amazonas 5 Backhaul GEO Ku/Ka), Escenario B (STARLINK-11200 [DTC] NORAD 60310), Escenario C (5G NR-NTN Rel-17 n255/n256 + doble enlace + SIB19), observador Quilca y diagramas de ruta extremo a extremo (`2.4.0-beta.8`) |
 | **Coherencia de escenarios, dock y laboratorio / Beta 9** | `dd7bcad` | `2026-12-05T01:50:00-05:00` (`06:50:00Z`) | `main` | El dock antepone el C/N propio del escenario al modelo genérico; las muestras, el CSV (17 columnas `sc_*`) y la ficha guardan la telemetría del escenario; SIB19 muestra Doppler bruto y residual con aviso en el pico del pase (`2.4.0-beta.9`) |
-| **Correcciones de la auditoría / Beta 10** | *(cabeza de rama)* | `2026-12-05T02:15:00-05:00` (`07:15:00Z`) | `main` | MODCOD con umbrales ETSI en Es/N0 y capacidad Rs·η (α = 0,05); escenario C con potencia propia; opener y cuerpo binario en Tauri; `ci.yml`, acciones por SHA y `Cargo.lock`; CSP en Pages; ESLint/Prettier; portables 2.3.1–2.3.4 adjuntos a sus releases (`2.4.0-beta.10`) |
+| **Correcciones de la auditoría / Beta 10** | `fcf92e0` | `2026-12-05T02:15:00-05:00` (`07:15:00Z`) | `main` | MODCOD con umbrales ETSI en Es/N0 y capacidad Rs·η (α = 0,05); escenario C con potencia propia; opener y cuerpo binario en Tauri; `ci.yml`, acciones por SHA y `Cargo.lock`; CSP en Pages; ESLint/Prettier; portables 2.3.1–2.3.4 adjuntos a sus releases (`2.4.0-beta.10`) |
+| **Rendimiento: límite de FPS y modo puntual / Beta 11** | *(cabeza de rama)* | `2026-12-05T15:00:00-05:00` (`20:00:00Z`) | `main` | El tope de 120 FPS entrega ~120 en monitores de 144 Hz (antes 72); métricas del haz cada 110 ms, máscara de huella acotada en (u, v) y patrón cuantizado en Web Worker (`2.4.0-beta.11`) |
 
 ---
 
@@ -339,6 +340,15 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 - **Releases:** HTML y ZIP portables de 2.3.1–2.3.4 recuperados del historial y adjuntos a sus releases; `versions.json` apunta a esas URL.
 - No se reescribe el historial de git (hallazgo 14).
 - Verificado con **17 archivos / 88 pruebas** en verde, `eslint .`, `tsc --noEmit`, `vite build` con CSP e inspección en Edge headless.
+
+#### 13. Rendimiento: límite de FPS y modo puntual (`2.4.0-beta.11`)
+- **Origen:** con el tope en 120 FPS, la versión portable y la web daban unos 72 FPS en un monitor de 144 Hz con una Radeon RX 9070 XT.
+- **Limitador (`src/frame-pacing.ts`, `src/main.ts`):** `nextFrameDeadline()` avanza el plazo desde el anterior (`plazo + 1000/tope`) con 2 ms de tolerancia y sin ráfagas de recuperación. Antes se usaba `t + intervalo`: a 144 Hz (6,94 ms) con tope 120 (8,33 ms) se saltaba uno de cada dos cuadros. Error presente desde la 2.3.
+- **Métricas del haz (`src/engine.ts`):** con el autoapuntado de la beta 7 los haces se reapuntan cada 16 ms. `computeMetrics` ya no corre en cada reapunte, sino cada `METRICS_INTERVAL_MS = 110` ms, salvo cambio explícito de configuración o de haz activo.
+- **Máscara de huella:** `circleUvBox()` calcula el recuadro (u, v) del círculo de la máscara (72 puntos del borde) y anula sin trigonometría los píxeles de fuera. Si la huella pasa el horizonte del satélite, el recuadro incluye el tramo del horizonte que cae dentro de ella; solo si no se puede acotar se recorre el mapa completo.
+- **Cuantización (`src/core/quant-job.ts`, `src/workers/quant.worker.ts`):** patrón cuantizado e ideal (97×97 o 129×129), cortes de 481 puntos y directividades en un Web Worker. El primer cálculo y los cambios explícitos siguen siendo síncronos; sin worker (pruebas, webviews restrictivos) todo corre en el hilo principal.
+- **Medición (Edge, Radeon RX 9070 XT, 3440×1440, modo puntual, 15–20 s sin límite):** cuadros de más de 33 ms: 27 → 0; peor cuadro: 50 → 22,5 ms. Con tope 120 en el monitor de 144 Hz: 64 → 119 FPS.
+- Verificado con **18 archivos / 93 pruebas** (limitador a 144/165/240 Hz, máscara idéntica píxel a píxel con y sin recuadro en siete instantes del pase, incluido el cruce del horizonte, cálculo cuantizado asíncrono), `eslint .`, `tsc --noEmit` y `vite build`.
 
 ---
 

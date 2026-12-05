@@ -10,9 +10,7 @@ import {
   computeMetrics,
   gridDirectivity,
   patternCutAt,
-  patternFromWeights,
   peakDirection,
-  cutFromWeights,
   type PatternCutPoint,
   qForHpbw,
 } from './core/array';
@@ -25,7 +23,7 @@ import {
   type AntennaFrame,
 } from './core/geometry';
 import { linkBudget, SAT_ANTENNA_TEMP_K, SAT_NOISE_FIGURE_DB, uplinkFrequencyGHz } from './core/link';
-import { quantizedBeamWeights } from './core/quantization';
+import { runQuantJob, type QuantJob, type QuantJobOutput } from './core/quant-job';
 import {
   antennaBasis,
   ecefToGeodetic,
@@ -74,6 +72,18 @@ import {
 } from './core/scenarios';
 import type { Derived, Mode, PhaseView, QuantInfo, ShapedInfo, ShapedRegionId, SimState, SystemInfo } from './state';
 
+export type QuantRunner = (job: QuantJob, done: (out: QuantJobOutput | null) => void) => boolean;
+
+interface QuantSnapshot {
+  key: string;
+  gen: number;
+  beam: Beam;
+  satEcef: Vec3;
+  frame: AntennaFrame;
+}
+
+/** Refresco de las métricas del haz activo mientras solo se reapunta (modo puntual). */
+const METRICS_INTERVAL_MS = 110;
 const ZERO_BEAM: Beam = { id: 0, u: 0, v: 0, amp: 1, color: 0 };
 const SHAPED_BEAM: Beam = { id: 0, u: 0, v: 0, amp: 1, color: 1 };
 const EMPTY_GAIN: GainMap = { size: 1, data: new Float32Array([0]), max: 0, rgba: new Uint8Array([0, 0, 0, 0]) };
@@ -110,6 +120,10 @@ export class Engine {
   private cellSpacing = 0;
 
   private quantKey = '';
+  private quantRunner: QuantRunner | null = null;
+  private quantPendingKey = '';
+  private quantGen = 0;
+  private quantFresh = false;
   private quantPattern: PatternGrid | null = null;
   private quantMetrics: ArrayMetrics | null = null;
   private quantIdealMetrics: ArrayMetrics | null = null;
@@ -138,6 +152,7 @@ export class Engine {
   private bodyBeam: { u: number; v: number } | null = null;
   private cachedMetrics: ArrayMetrics | null = null;
   private cachedActive: Beam | null = null;
+  private lastMetricsMs = -Infinity;
   private cachedPhase: PhaseView | null = null;
   private passCache: PassCache | undefined;
 
@@ -203,7 +218,38 @@ export class Engine {
     this.gainDirty = true;
   }
 
+  /**
+   * Ejecutor externo del cálculo cuantizado (Web Worker). Devuelve false si no pudo
+   * enviar el trabajo; entonces el motor lo calcula en el hilo principal.
+   */
+  setQuantRunner(runner: QuantRunner | null) {
+    this.quantRunner = runner;
+  }
+
+  private applyQuantResult(out: QuantJobOutput, snap: QuantSnapshot) {
+    if (snap.gen !== this.quantGen) return; // configuración reiniciada mientras calculaba
+    this.quantPattern = out.pattern;
+    this.quantMetrics = this.metricsFromCut(out.cut, out.directivityDb);
+    this.quantIdealPattern = out.idealPattern;
+    this.quantCut = out.cut;
+    this.quantIdealCut = out.idealCut;
+    this.quantIdealMetrics = this.metricsFromCut(out.idealCut, out.idealDirectivityDb);
+    this.quantPhases = out.phases;
+    this.quantAmps = out.amps;
+    this.quantPointing = this.pointingError(out.pattern, snap.beam);
+    this.quantMs = out.computeMs;
+    this.quantKey = snap.key;
+    this.quantSatEcef = snap.satEcef;
+    this.quantFrame = snap.frame;
+    this.gainDirty = true;
+    this.quantFresh = true;
+    this.cachedPhase = null;
+  }
+
   private resetQuant() {
+    this.quantGen++;
+    this.quantPendingKey = '';
+    this.quantFresh = false;
     this.quantKey = '';
     this.quantPattern = null;
     this.quantMetrics = null;
@@ -390,6 +436,8 @@ export class Engine {
       sat.rEcef.y - this.lastBeamSat.y,
       sat.rEcef.z - this.lastBeamSat.z,
     ) > 0.5;
+    // Cambio explícito (configuración, modo, objetivo): las métricas se rehacen al momento.
+    const forcedBeams = initial || this.beamsDirty || !!force;
     const due =
       this.beamsDirty ||
       force ||
@@ -439,7 +487,19 @@ export class Engine {
       }
     }
 
-    if (beamsChanged || !this.cachedMetrics || active !== this.cachedActive) {
+    // En modo puntual los haces se reapuntan cada ~16 ms para seguir al satélite, pero
+    // directividad, HPBW y SLL apenas cambian entre cuadros. Rehacerlas en cada cuadro
+    // costaba varios ms; se refrescan cada METRICS_INTERVAL_MS salvo cambio explícito.
+    const activeIdentityChanged =
+      (active === null) !== (this.cachedActive === null) || (active !== null && this.cachedActive !== null && active.id !== this.cachedActive.id);
+    const metricsDue =
+      !this.cachedMetrics ||
+      forcedBeams ||
+      activeIdentityChanged ||
+      (beamsChanged && s.mode !== 'spot') ||
+      (active !== this.cachedActive && now - this.lastMetricsMs >= METRICS_INTERVAL_MS);
+    if (metricsDue) {
+      this.lastMetricsMs = now;
       if (source === 'synthesis' && pattern.kind === 'synthesis') {
         this.cachedMetrics = this.patternMetrics(pattern, patternQ);
       } else {
@@ -493,35 +553,44 @@ export class Engine {
       ].join('|');
       const interval = s.quant.mode === 'analysis' ? 900 : 220;
       const due = !this.quantPattern || (key !== this.quantKey && now - this.lastQuantMs >= interval);
-      if (due) {
-        const t0 = performance.now();
+      if (due && !this.quantPendingKey) {
         const size = s.quant.mode === 'analysis' ? 257 : (s.antenna.n >= 32 ? 129 : 97);
-        const qw = quantizedBeamWeights(s.antenna, active, s.quant);
-        const qp = patternFromWeights(s.antenna, qw.re, qw.im, size, 1.05);
-        const idealWeights = quantizedBeamWeights(s.antenna, active, {
-          phaseBits: 0, ampBits: 0, phaseRmsDeg: 0, ampRmsDb: 0, seed: 0,
-        });
-        const idealPattern = patternFromWeights(s.antenna, idealWeights.re, idealWeights.im, size, 1.05);
-        const span = Math.min(60, Math.max(20, this.baseMetrics.hpbwDeg * 4));
-        const cut = cutFromWeights(s.antenna, qw.re, qw.im, active, s.antenna.q, span, 481);
-        const idealCut = cutFromWeights(s.antenna, idealWeights.re, idealWeights.im, active, s.antenna.q, span, 481);
-        this.quantPattern = qp;
-        this.quantMetrics = this.metricsFromCut(cut, gridDirectivity(qp, s.antenna.q));
-        this.quantIdealPattern = idealPattern;
-        this.quantCut = cut;
-        this.quantIdealCut = idealCut;
-        this.quantIdealMetrics = this.metricsFromCut(idealCut, gridDirectivity(idealPattern, s.antenna.q));
-        this.quantPhases = qw.phases;
-        this.quantAmps = qw.amps;
-        this.quantPointing = this.pointingError(qp, active);
-        this.quantMs = performance.now() - t0;
-        this.quantKey = key;
+        const job: QuantJob = {
+          cfg: { ...s.antenna },
+          beam: { id: active.id, u: active.u, v: active.v, amp: active.amp, color: active.color },
+          quant: {
+            phaseBits: s.quant.phaseBits, ampBits: s.quant.ampBits, phaseRmsDeg: s.quant.phaseRmsDeg,
+            ampRmsDb: s.quant.ampRmsDb, seed: s.quant.seed,
+          },
+          size,
+          spanDeg: Math.min(60, Math.max(20, this.baseMetrics.hpbwDeg * 4)),
+        };
+        const snap: QuantSnapshot = {
+          key,
+          gen: this.quantGen,
+          beam: job.beam,
+          satEcef: { x: sat.rEcef.x, y: sat.rEcef.y, z: sat.rEcef.z },
+          frame,
+        };
         this.lastQuantMs = now;
-        this.quantSatEcef = { x: sat.rEcef.x, y: sat.rEcef.y, z: sat.rEcef.z };
-        this.quantFrame = frame;
-        this.gainDirty = true;
+        // El primer cálculo va en el hilo principal para que la interfaz tenga datos al
+        // instante; los siguientes (reapuntado continuo, cambio de bits) van al worker.
+        let sent = false;
+        if (this.quantRunner && this.quantPattern) {
+          this.quantPendingKey = key;
+          sent = this.quantRunner(job, (out) => {
+            if (this.quantPendingKey === key) this.quantPendingKey = '';
+            if (out) this.applyQuantResult(out, snap);
+          });
+          if (!sent) this.quantPendingKey = '';
+        }
+        if (!sent) {
+          this.applyQuantResult(runQuantJob(job), snap);
+        }
+      }
+      if (this.quantFresh) {
+        this.quantFresh = false;
         quantUpdated = true;
-        this.cachedPhase = null;
       }
       if (this.quantPattern && this.quantMetrics) {
         activePattern = this.quantPattern;
@@ -1273,6 +1342,68 @@ export class Engine {
    * fuera del contorno político (`marginKm`), preservando el desbordamiento RF
    * natural; en modo puntual o conformado circular recorta al círculo de diseño.
    */
+  /**
+   * Recuadro (u, v) de la parte visible del círculo de radio angular `rad` centrado en
+   * (lat, lon). Esa zona está limitada por el arco visible del círculo y, si el círculo
+   * pasa el horizonte del satélite, por el tramo del horizonte que queda dentro de él.
+   * Devuelve null si no puede acotarla; entonces la máscara recorre el mapa completo.
+   */
+  private circleUvBox(sat: Vec3, frame: AntennaFrame, lat0: number, lon0: number, rad: number) {
+    if (!(rad > 0) || rad >= Math.PI / 2) return null;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    const sinLat0 = Math.sin(lat0), cosLat0 = Math.cos(lat0);
+    const sinR = Math.sin(rad), cosR = Math.cos(rad);
+    let points = 0;
+    let hidden = false;
+    const add = (lat: number, lon: number): boolean => {
+      const a = anglesForGroundPoint(sat, frame, lat, lon);
+      if (!(a.w > 0)) return false;
+      if (a.u < u0) u0 = a.u;
+      if (a.u > u1) u1 = a.u;
+      if (a.v < v0) v0 = a.v;
+      if (a.v > v1) v1 = a.v;
+      points++;
+      return true;
+    };
+    const N = 72;
+    for (let k = 0; k < N; k++) {
+      const brg = (2 * Math.PI * k) / N;
+      const lat = Math.asin(sinLat0 * cosR + cosLat0 * sinR * Math.cos(brg));
+      const lon = lon0 + Math.atan2(Math.sin(brg) * sinR * cosLat0, cosR - sinLat0 * Math.sin(lat));
+      if (elevationAngle(sat, lat, lon) <= 0) {
+        hidden = true;
+        continue;
+      }
+      if (!add(lat, lon)) return null;
+    }
+    if (hidden) {
+      // Horizonte del satélite (Tierra esférica): círculo centrado en el subsatélite.
+      const r = Math.hypot(sat.x, sat.y, sat.z);
+      const horizon = Math.acos(Math.min(1, R_EARTH / r));
+      const sLat = Math.asin(sat.z / r);
+      const sLon = Math.atan2(sat.y, sat.x);
+      const sinS = Math.sin(sLat), cosS = Math.cos(sLat);
+      const sinH = Math.sin(horizon), cosH = Math.cos(horizon);
+      // Un poco dentro del horizonte para que el punto sea visible.
+      const shrink = Math.cos(horizon - 1e-4), shrinkS = Math.sin(horizon - 1e-4);
+      const M = 180;
+      for (let k = 0; k < M; k++) {
+        const brg = (2 * Math.PI * k) / M;
+        const lat = Math.asin(sinS * cosH + cosS * sinH * Math.cos(brg));
+        const lon = sLon + Math.atan2(Math.sin(brg) * sinH * cosS, cosH - sinS * Math.sin(lat));
+        const cosD = Math.sin(lat) * sinLat0 + Math.cos(lat) * cosLat0 * Math.cos(lon - lon0);
+        if (Math.acos(Math.max(-1, Math.min(1, cosD))) > rad) continue;
+        const latIn = Math.asin(sinS * shrink + cosS * shrinkS * Math.cos(brg));
+        const lonIn = sLon + Math.atan2(Math.sin(brg) * shrinkS * cosS, shrink - sinS * Math.sin(latIn));
+        if (!add(latIn, lonIn)) return null;
+      }
+    }
+    if (points < 3) return null;
+    // Margen por el muestreo discreto del borde.
+    const mu = (u1 - u0) * 0.02, mv = (v1 - v0) * 0.02;
+    return { u0: u0 - mu, u1: u1 + mu, v0: v0 - mv, v1: v1 + mv };
+  }
+
   private maskGainMap(map: GainMap, sat: Vec3, frame: AntennaFrame, s: SimState, active: Beam | null, beamCount = 0) {
     const size = map.size;
     const uvHalf = map.uvHalf ?? 1;
@@ -1326,11 +1457,26 @@ export class Engine {
       const minRad = ((this.baseMetrics.hpbwDeg * DEG) / 2) * (slantKm / R_EARTH) * 1.35;
       spotRadius = Math.min(Math.PI, Math.max(minRad, spotRadius * 1.12 + 0.006));
     }
+    // Recuadro en (u, v) que encierra el círculo de la máscara. Fuera de él ningún píxel
+    // puede estar dentro, así que se anula sin calcular su punto en tierra. Evita recorrer
+    // con trigonometría esférica los ~150 000 píxeles del mapa en cada refresco.
+    let box: { u0: number; u1: number; v0: number; v1: number } | null = null;
+    if (s.mode === 'shaped') {
+      box = this.circleUvBox(sat, frame, shapedLat, shapedLon, shapedRadius);
+    } else if (s.mode === 'spot' && active && spotRadius > 0) {
+      box = this.circleUvBox(sat, frame, spotLat, spotLon, spotRadius);
+    }
+    const pad = (4 * uvHalf) / size;
     for (let iv = 0; iv < size; iv++) {
       const v = -uvHalf + (2 * uvHalf * (iv + 0.5)) / size;
       for (let iu = 0; iu < size; iu++) {
         const u = -uvHalf + (2 * uvHalf * (iu + 0.5)) / size;
         const idx = iv * size + iu;
+        if (box && (u < box.u0 - pad || u > box.u1 + pad || v < box.v0 - pad || v > box.v1 + pad)) {
+          map.data[idx] = 0;
+          map.rgba[idx * 4 + 3] = 0;
+          continue;
+        }
         if (u * u + v * v > 1) {
           map.data[idx] = 0;
           map.rgba[idx * 4 + 3] = 0;

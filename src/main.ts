@@ -26,8 +26,12 @@ import type { ShapedRegionId } from './state';
 import { runShapedSynthesisJob, type ShapedSynthesisOutput } from './core/synthesis';
 import { buildLabSheet, exportPdf, exportPng, sheetFilename } from './lab-sheet';
 import { installExternalLinkHandler } from './save';
+import { nextFrameDeadline } from './frame-pacing';
 import SynthWorker from './workers/synth.worker?worker&inline';
 import type { SynthWorkerResponse } from './workers/synth.worker';
+import QuantWorker from './workers/quant.worker?worker&inline';
+import type { QuantWorkerResponse } from './workers/quant.worker';
+import type { QuantJob, QuantJobOutput } from './core/quant-job';
 
 const fmtLat = (v: number) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? 'N' : 'S'}`;
 const fmtLon = (v: number) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? 'E' : 'O'}`;
@@ -47,11 +51,16 @@ class App {
   private synthWorker: Worker | null = null;
   private synthWorkerDisabled = false;
   private synthReqId = 0;
+  private quantWorker: Worker | null = null;
+  private quantWorkerDisabled = false;
+  private quantReqId = 0;
+  private quantCallbacks = new Map<number, (out: QuantJobOutput | null) => void>();
   renderedFrames = 0;
 
   constructor() {
     this.state = defaultState();
     this.engine = new Engine(this.state);
+    this.engine.setQuantRunner((job, done) => this.runQuantInWorker(job, done));
     this.ui = new UI(this.state, this.handlers);
     (window as unknown as { __beamlab: App }).__beamlab = this;
     void this.boot();
@@ -582,6 +591,47 @@ class App {
     );
   }
 
+  /**
+   * Envía el cálculo del haz cuantizado a un Web Worker para que no frene el dibujo.
+   * Devuelve false si no hay worker disponible; el motor lo calcula entonces en el hilo principal.
+   */
+  private runQuantInWorker(job: QuantJob, done: (out: QuantJobOutput | null) => void): boolean {
+    if (this.quantWorkerDisabled || typeof Worker === 'undefined') return false;
+    if (!this.quantWorker) {
+      try {
+        const w: Worker = new QuantWorker();
+        w.onmessage = (ev: MessageEvent<QuantWorkerResponse>) => {
+          const cb = this.quantCallbacks.get(ev.data.id);
+          if (!cb) return;
+          this.quantCallbacks.delete(ev.data.id);
+          cb(ev.data.ok ? ev.data.output : null);
+        };
+        w.onerror = () => {
+          // file:// o webviews sin workers de blob: se vuelve al cálculo síncrono.
+          this.quantWorkerDisabled = true;
+          this.quantWorker?.terminate();
+          this.quantWorker = null;
+          for (const cb of this.quantCallbacks.values()) cb(null);
+          this.quantCallbacks.clear();
+        };
+        this.quantWorker = w;
+      } catch {
+        this.quantWorkerDisabled = true;
+        return false;
+      }
+    }
+    const id = ++this.quantReqId;
+    this.quantCallbacks.set(id, done);
+    try {
+      this.quantWorker.postMessage({ id, job });
+      return true;
+    } catch {
+      this.quantCallbacks.delete(id);
+      this.quantWorkerDisabled = true;
+      return false;
+    }
+  }
+
   private getSynthWorker(): Worker | null {
     if (this.synthWorkerDisabled || typeof Worker === 'undefined') return null;
     if (!this.synthWorker) {
@@ -834,12 +884,12 @@ class App {
   private loop = (t: number) => {
     const cap = this.state.fpsCap;
     if (cap > 0) {
-      const interval = 1000 / cap;
-      if (t + 1.0 < this.nextFrame) {
+      const next = nextFrameDeadline(t, this.nextFrame, 1000 / cap);
+      if (next === null) {
         requestAnimationFrame(this.loop);
         return;
       }
-      this.nextFrame = t + interval;
+      this.nextFrame = next;
     }
 
     const dt = Math.min(0.06, Math.max(0, (t - this.lastTick) / 1000));

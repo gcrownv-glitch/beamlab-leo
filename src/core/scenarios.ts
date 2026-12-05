@@ -91,6 +91,10 @@ export interface ScenarioTelemetry {
   eirpDbW: number;
   gtDbK: number;
   extraLossDb: number;
+  /** Ancho de banda de ruido usado en el C/N del escenario (Hz). */
+  bandwidthHz: number;
+  /** Tramo que evalúa el presupuesto del escenario (p. ej. «Bajada GEO → VSAT 3 m»). */
+  linkLabel: string;
   bandSummary: string;
   beamBehaviorLabel: string;
   footprintRadiusKm: number;
@@ -433,6 +437,49 @@ export interface PassCache {
 }
 
 /** Calcula toda la telemetría de ingeniería del escenario activo desde el observador. */
+/** Formatea un ancho de banda en kHz o MHz. */
+export function fmtBandwidth(hz: number): string {
+  return hz < 1e6 ? `${(hz / 1e3).toFixed(0)} kHz` : `${(hz / 1e6).toFixed(0)} MHz`;
+}
+
+/**
+ * Resumen en una línea del presupuesto propio del escenario. El dock lo muestra
+ * junto al modelo genérico del arreglo para que ambos cálculos no se confundan.
+ */
+export function scenarioLinkSummary(sc: ScenarioTelemetry): string {
+  const code = scenarioSpecById(sc.id).code;
+  const sign = sc.cnDb >= 0 ? '+' : '';
+  return `Escenario ${code} · ${sc.linkLabel}: PIRE ${sc.eirpDbW.toFixed(1)} dBW · G/T ${sc.gtDbK.toFixed(1)} dB/K · `
+    + `C/N₀ ${sc.cn0DbHz.toFixed(2)} dBHz · C/N ${sign}${sc.cnDb.toFixed(2)} dB en ${fmtBandwidth(sc.bandwidthHz)}`;
+}
+
+/** Formatea un corrimiento Doppler en Hz o kHz según su magnitud. */
+export function fmtDoppler(hz: number): string {
+  const sign = hz >= 0 ? '+' : '−';
+  const a = Math.abs(hz);
+  return a < 1000 ? `${sign}${a.toFixed(0)} Hz` : `${sign}${(a / 1000).toFixed(2)} kHz`;
+}
+
+/** Umbral bajo el cual el Doppler bruto es demasiado pequeño para notar la precompensación. */
+export const SIB19_VISIBLE_HZ = 1000;
+
+/** Fracción del Doppler que queda tras la precompensación con efemérides SIB19. */
+export const SIB19_RESIDUAL_FACTOR = 0.002;
+
+/**
+ * Texto del estado SIB19. Siempre muestra el Doppler bruto y el residual juntos,
+ * para que se vea qué corrige la precompensación; cerca del pico del pase el
+ * Doppler bruto es ≈ 0 y se avisa que conviene moverse a ±2,5 min.
+ */
+export function sib19Status(enabled: boolean, rawHz: number, residualHz: number): string {
+  const head = enabled
+    ? `SIB19 activo · Doppler bruto ${fmtDoppler(rawHz)} → residual ${fmtDoppler(residualHz)}`
+    : `SIB19 desactivado · Doppler sin compensar ${fmtDoppler(rawHz)} (con SIB19 quedaría ${fmtDoppler(rawHz * SIB19_RESIDUAL_FACTOR)})`;
+  return Math.abs(rawHz) < SIB19_VISIBLE_HZ
+    ? `${head} · cerca del pico del pase el Doppler es ≈ 0: usa −2,5 min o +2,5 min para ver el efecto`
+    : head;
+}
+
 export function evaluateScenarioTelemetry(
   id: ScenarioId,
   s: SimState,
@@ -500,6 +547,8 @@ export function evaluateScenarioTelemetry(
         eirpDbW: res.eirpDbW,
         gtDbK: res.gtDbK,
         extraLossDb: lad,
+        bandwidthHz: bwMHz * 1e6,
+        linkLabel: 'Bajada GEO → VSAT 3 m',
         bandSummary: isKa
           ? 'Ka 20 GHz · 34 haces puntuales LatAm · 100 MHz'
           : `Ku 12 GHz · 36 MHz · PIRE 46 dBW · θ₃dB ≈ ${rxHpbw.toFixed(2)}°`,
@@ -613,6 +662,8 @@ export function evaluateScenarioTelemetry(
         eirpDbW: -10,
         gtDbK: -5,
         extraLossDb: lad,
+        bandwidthHz: bwHz,
+        linkLabel: 'Subida celular → satélite',
         bandSummary: isPcs
           ? 'PCS G FDD: UL 1910–1915 / DL 1990–1995 MHz · 5 MHz'
           : 'Portadora ref. 2 GHz · Subida UE −10 dBW (20 dBm) · B = 180 kHz',
@@ -654,7 +705,7 @@ export function evaluateScenarioTelemetry(
   });
 
   const totalDelayMs = look.delayMs + gwLook.delayMs;
-  const residualDopplerHz = s.scenarioSib19 ? dop.dopplerHz * 0.002 : dop.dopplerHz;
+  const residualDopplerHz = s.scenarioSib19 ? dop.dopplerHz * SIB19_RESIDUAL_FACTOR : dop.dopplerHz;
   const bandShort = isN256 ? 'n256 · S' : 'n255 · L';
 
   return {
@@ -682,6 +733,8 @@ export function evaluateScenarioTelemetry(
       eirpDbW: svcLink.eirpDbW,
       gtDbK: svcLink.gtDbK,
       extraLossDb: lad,
+      bandwidthHz: 10e6,
+      linkLabel: 'Bajada de servicio satélite → UE',
       bandSummary: isN256
         ? 'n256 (S): UL 1980–2010 / DL 2170–2200 MHz · Feeder Ka 27.5–28.35 GHz'
         : 'n255 (L): UL 1626.5–1660.5 / DL 1525–1559 MHz · Feeder Ka 27.5–28.35 GHz',
@@ -710,9 +763,7 @@ export function evaluateScenarioTelemetry(
         rawDopplerHz: dop.dopplerHz,
         residualDopplerHz,
         timingAdvanceMs: totalDelayMs * 2,
-        status: s.scenarioSib19
-          ? `SIB19 activo · precompensación efemérides (${(dop.dopplerHz / 1000).toFixed(2)} kHz → ${residualDopplerHz.toFixed(0)} Hz)`
-          : `SIB19 desactivado · deriva sin compensar ${(dop.dopplerHz / 1000).toFixed(2)} kHz`,
+        status: sib19Status(s.scenarioSib19, dop.dopplerHz, residualDopplerHz),
       },
       route: nrNtnRoute(bandShort),
       footnote: 'Interfaz NR-Uu atraviesa enlace de servicio y alimentación hasta el gNB ubicado en tierra.',

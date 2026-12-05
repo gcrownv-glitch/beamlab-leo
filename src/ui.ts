@@ -12,6 +12,8 @@ import { cityById, PERU_CITIES, regionById, type RegionId } from './core/regions
 import {
   REPORT_SCENARIOS,
   scenarioSpecById,
+  scenarioLinkSummary,
+  fmtDoppler,
   type ScenarioBeamTracking,
   type ScenarioId,
   type ScenarioRouteNode,
@@ -919,6 +921,24 @@ export class UI {
       $('link-balance').textContent = 'Balance DL/UL no disponible.';
     }
 
+    // Con un escenario activo el dock sigue calculando el modelo genérico del arreglo;
+    // se antepone en la línea de balance el enlace propio del escenario para que no se confundan
+    // (la tarjeta tiene altura fija, así que no se agrega otra fila).
+    const balance = $('link-balance');
+    const sc = d.scenario;
+    if (sc) {
+      const generic = balance.textContent ?? '';
+      const sign = sc.cnDb >= 0 ? '+' : '';
+      const tag = document.createElement('span');
+      tag.className = 'link-scenario';
+      tag.textContent = `ESC. ${scenarioSpecById(sc.id).code}: C/N ${sign}${sc.cnDb.toFixed(2)} dB · C/N₀ ${sc.cn0DbHz.toFixed(2)} dBHz`;
+      balance.replaceChildren(tag, document.createTextNode(`   |   genérico: ${generic}`));
+      balance.title = `${scenarioLinkSummary(sc)}. Las cifras de arriba son del modelo genérico del arreglo (otro terminal y otra potencia).`;
+      $('link-badge').textContent = `Modelo genérico · ${$('link-badge').textContent}`;
+    } else {
+      balance.removeAttribute('title');
+    }
+
     const sys = d.system;
     const fmtCap = (mbps: number) => mbps >= 1000
       ? `${(mbps / 1000).toFixed(2)} Gbps`
@@ -974,7 +994,10 @@ export class UI {
       title.textContent = `${time} UTC · ${m.mode} · ${m.array.n}×${m.array.n}`;
 
       const info = document.createElement('span');
-      info.textContent = `${m.id} · ${m.quant.phaseBits}/${m.quant.ampBits} bits · C/N ${dl ? dl.cnDb.toFixed(1) : '—'} dB · SLL ${m.metrics.sllDb.toFixed(1)} dB`;
+      const scPart = m.scenario
+        ? ` · Esc. ${scenarioSpecById(m.scenario.id as ScenarioId).code} C/N ${m.scenario.cnDb.toFixed(2)} dB`
+        : '';
+      info.textContent = `${m.id} · ${m.quant.phaseBits}/${m.quant.ampBits} bits · C/N ${dl ? dl.cnDb.toFixed(1) : '—'} dB · SLL ${m.metrics.sllDb.toFixed(1)} dB${scPart}`;
 
       const del = document.createElement('button');
       del.className = 'lab-del';
@@ -1285,14 +1308,9 @@ export class UI {
     $('sc-slant').textContent = `${sc.slantKm.toFixed(2)} km`;
     $('sc-delay').textContent = `${sc.delayMs.toFixed(2)} ms`;
     $('sc-fspl').textContent = `${sc.fsplDb.toFixed(2)} dB`;
-    if (Math.abs(sc.dopplerHz) < 500 && sc.id !== 'report-amazonas5') {
-      const sign = sc.dopplerHz >= 0 ? '+' : '';
-      $('sc-doppler').textContent = `${sign}${sc.dopplerHz.toFixed(0)} Hz`;
-    } else {
-      const kHz = sc.dopplerHz / 1000;
-      const sign = kHz >= 0 ? '+' : '';
-      $('sc-doppler').textContent = `${sign}${kHz.toFixed(2)} kHz`;
-    }
+    $('sc-doppler').textContent = sc.sib19 && sc.sib19.enabled
+      ? `${fmtDoppler(sc.dopplerHz)} (bruto ${fmtDoppler(sc.rawDopplerHz)})`
+      : fmtDoppler(sc.dopplerHz);
     $('sc-cn0').textContent = `${sc.cn0DbHz.toFixed(2)} dBHz`;
     $('sc-cn').textContent = `${sc.cnDb >= 0 ? '+' : ''}${sc.cnDb.toFixed(2)} dB`;
 

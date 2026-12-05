@@ -6,7 +6,8 @@
  * usa la misma imagen, así que ambos formatos cuentan la misma historia.
  */
 import type { Derived, LinkDirection, SimState } from './state';
-import type { LabSample, LabSession } from './core/lab';
+import type { LabSample, LabSession, ScenarioSnapshot } from './core/lab';
+import { fmtBandwidth, fmtDoppler, scenarioSpecById, type ScenarioId } from './core/scenarios';
 import { APP_VERSION } from './version';
 import { jsPDF } from 'jspdf';
 import { saveBlob, type SaveResult } from './save';
@@ -49,6 +50,7 @@ export interface LabSheetData {
     coverage: number | null;
   };
   shaped: { coverage: number; spillDb: number; directivityDbi: number } | null;
+  scenario: ScenarioSnapshot | null;
 }
 
 /** Extrae todos los valores de la ficha desde la muestra guardada (o del estado vivo si no hay muestra). */
@@ -94,6 +96,29 @@ export function buildLabSheetData(state: SimState, d: Derived, sample: LabSample
       ? sample.shaped
       : d.shaped
         ? { coverage: d.shaped.coverage, spillDb: d.shaped.spillDb, directivityDbi: d.shaped.directivityDb }
+        : null,
+    scenario: sample
+      ? (sample.scenario ?? null)
+      : d.scenario
+        ? {
+          id: d.scenario.id,
+          variant: d.scenario.variantId,
+          observer: d.scenario.observer.name,
+          linkLabel: d.scenario.linkLabel,
+          elevationDeg: d.scenario.elevationDeg,
+          azimuthDeg: d.scenario.azimuthDeg,
+          slantKm: d.scenario.slantKm,
+          delayMs: d.scenario.delayMs,
+          fsplDb: d.scenario.fsplDb,
+          dopplerHz: d.scenario.dopplerHz,
+          rawDopplerHz: d.scenario.rawDopplerHz,
+          eirpDbW: d.scenario.eirpDbW,
+          gtDbK: d.scenario.gtDbK,
+          cn0DbHz: d.scenario.cn0DbHz,
+          cnDb: d.scenario.cnDb,
+          bandwidthHz: d.scenario.bandwidthHz,
+          sib19: d.scenario.sib19 ? d.scenario.sib19.enabled : null,
+        }
         : null,
   };
 }
@@ -215,7 +240,17 @@ export function buildLabSheet(
   row('Semilla', String(data.pattern.seed));
   row('Apuntamiento', data.pattern.pointingDeg != null ? fmt(data.pattern.pointingDeg, 2, '°') : '—');
 
-  section('Enlace');
+  if (data.scenario) {
+    const sc = data.scenario;
+    section(`Escenario ${scenarioSpecById(sc.id as ScenarioId).code} · ${sc.variant}`);
+    row('Tramo', sc.linkLabel);
+    row('Elev. / Azimut', `${sc.elevationDeg.toFixed(2)}° / ${sc.azimuthDeg.toFixed(2)}°`);
+    row('ρ / τ', `${sc.slantKm.toFixed(1)} km / ${sc.delayMs.toFixed(2)} ms`);
+    row('FSPL · Doppler', `${sc.fsplDb.toFixed(2)} dB · ${fmtDoppler(sc.dopplerHz)}${sc.sib19 ? ' (SIB19)' : ''}`);
+    row('C/N₀ · C/N', `${sc.cn0DbHz.toFixed(2)} dBHz · ${sc.cnDb >= 0 ? '+' : ''}${sc.cnDb.toFixed(2)} dB / ${fmtBandwidth(sc.bandwidthHz)}`, amber);
+  }
+
+  section(data.scenario ? 'Enlace (modelo genérico del arreglo)' : 'Enlace');
   const dl = data.links.downlink;
   const ul = data.links.uplink;
   row('DL C/N · MODCOD', dl ? `${dl.cnDb.toFixed(1)} dB · ${dl.modcod}` : '—');

@@ -160,6 +160,7 @@ describe('Tramo 5 — UX, Teoría, Móvil y Trazabilidad del Laboratorio', () =>
         spillDb: -12.3,
         directivityDbi: 21.4,
       },
+      scenario: null,
       notes: '',
       configHash: 'deadbeef',
     };

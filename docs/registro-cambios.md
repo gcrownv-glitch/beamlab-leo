@@ -8,11 +8,11 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 |---|---|
 | **Repositorio** | `beamlab-leo` |
 | **Commit base auditado** | `25ce657` (`main`, v2.3.4) |
-| **Versión declarada en manifiestos** | `2.4.0-beta.8` *(nueva sección dedicada «Escenarios» LTE y 5G desde Quilca: Amazonas 5 Backhaul Ku/Ka, STARLINK-11200 D2C y 5G NR-NTN transparente Rel-17; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
+| **Versión declarada en manifiestos** | `2.4.0-beta.9` *(correcciones de coherencia de la sección «Escenarios»: enlace propio del escenario en el dock, telemetría del escenario en las muestras del laboratorio y SIB19 con Doppler bruto/residual; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
 | **Puntos de recuperación estables** | `stable/v2.3.4-orig` (`25ce657`, v2.3.4 original) · `stable/v2.3.4-tramo2` y tag `checkpoint-tramo-2` (`62d3b68`, Tramos 0–2) · tag/Release `v2.3.4` intacto en GitHub |
-| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.8`) |
-| **Última actualización** | `2026-11-26T10:19:00-05:00` (`2026-11-26T15:19:00Z`) |
-| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **17 archivos / 83 pruebas aprobadas** |
+| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.9`) |
+| **Última actualización** | `2026-12-05T01:50:00-05:00` (`2026-12-05T06:50:00Z`) |
+| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **17 archivos / 86 pruebas aprobadas** |
 
 ---
 
@@ -42,7 +42,8 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 | **Huella Celular / Beta 5** | `8dbd169` | `2026-11-26T02:51:54-05:00` (`07:51:54Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Mapa celular 512×512 acotado espacialmente, envolvente RF individual (`lobeFade`) + feather geodésico suave en frontera, shader translúcido, corrección `.btn.mobile-only` en escritorio y deploy web `2.4.0-beta.5` |
 | **GEO Amazonas & Ciudades / Beta 6** | `03f7d26` | `2026-11-26T03:37:00-05:00` (`08:37:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Perfiles realistas Amazonas 2/3/5/Nexus, regiones Américas/LatAm/Atlántico, zoom dinámico `(u,v)` en `GainMap`, puntual/celular/conformada circular y poligonal en GEO, ranura GEO libre y selector de 13 ciudades del Perú (`2.4.0-beta.6`) |
 | **Perfiles Reales, Ruta LEO & Tierra 4K / Beta 7** | `a5ece3d` | `2026-11-26T08:52:00-05:00` (`13:52:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Perfiles reales de servicio (`#strict-service` + modo laboratorio), autoapuntado dinámico LEO en ruta con 50 ciudades (`WORLD_CITIES`), cono operativo `≥ 25°`, roles DTH/HTS Amazonas y textura NASA Blue Marble 4K (`2.4.0-beta.7`) |
-| **Sección Escenarios LTE/5G (Informe Quilca) / Beta 8** | *(cabeza de rama)* | `2026-11-26T10:19:00-05:00` (`15:19:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Nueva sección dedicada **Escenarios** (`#scenarios-drawer`) con Escenario A (Amazonas 5 Backhaul GEO Ku/Ka), Escenario B (STARLINK-11200 [DTC] NORAD 60310), Escenario C (5G NR-NTN Rel-17 n255/n256 + doble enlace + SIB19), observador Quilca y diagramas de ruta extremo a extremo (`2.4.0-beta.8`) |
+| **Sección Escenarios LTE/5G (Informe Quilca) / Beta 8** | `af82d1d` | `2026-11-26T10:19:00-05:00` (`15:19:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Nueva sección dedicada **Escenarios** (`#scenarios-drawer`) con Escenario A (Amazonas 5 Backhaul GEO Ku/Ka), Escenario B (STARLINK-11200 [DTC] NORAD 60310), Escenario C (5G NR-NTN Rel-17 n255/n256 + doble enlace + SIB19), observador Quilca y diagramas de ruta extremo a extremo (`2.4.0-beta.8`) |
+| **Coherencia de escenarios, dock y laboratorio / Beta 9** | *(cabeza de rama)* | `2026-12-05T01:50:00-05:00` (`06:50:00Z`) | `main` | El dock antepone el C/N propio del escenario al modelo genérico; las muestras, el CSV (17 columnas `sc_*`) y la ficha guardan la telemetría del escenario; SIB19 muestra Doppler bruto y residual con aviso en el pico del pase (`2.4.0-beta.9`) |
 
 ---
 
@@ -318,6 +319,13 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
   - **Escenario C — Modelo 5G NR-NTN Transparente (3GPP Release 17, TS 38.300):** selector **`n255` (L)** / **`n256` (S)**, doble enlace 3D simultáneo (**enlace de servicio `NR-Uu`** hacia Quilca + **enlace de alimentación `Ka 28 GHz`** hacia Pasarela NTN Lima) con retardo acumulado $\tau_{\text{total}}$, e indicador interactivo **SIB19** (precompensación de efemérides y avance temporal).
   - **Diagrama visual de ruta y marcadores 3D:** pines y enlaces 3D en `SceneView` (`observerPin`, `gatewayPin`, `serviceLinkLine`, `feederLinkLine`) + tarjeta de bloques extremo a extremo señalando tramos radio espaciales y ubicación de la estación base (`tierra` vs `órbita` vs `repetidor transparente`).
   - Verificado con **17 archivos / 83 pruebas** en verde e inspección visual en Chromium `1280×720`.
+
+#### 11. Coherencia entre escenarios, dock y laboratorio (`2.4.0-beta.9`)
+- **Origen:** observaciones del informe técnico del curso (Comunicaciones Móviles y Satelitales, 2026-2) al documentar la beta 8.
+- **Dock vs. panel de escenarios (`src/ui.ts`, `src/core/scenarios.ts`, `src/styles.css`):** con un escenario activo, la línea de balance del dock antepone `ESC. X: C/N … · C/N₀ …` (presupuesto propio del escenario) y marca el resto como `genérico`; el badge del presupuesto dice `Modelo genérico`. El tooltip da el resumen completo (`scenarioLinkSummary()`: tramo, PIRE, G/T, C/N₀, C/N y ancho de banda). `ScenarioTelemetry` incorpora `bandwidthHz` y `linkLabel`.
+- **Laboratorio (`src/core/lab.ts`, `src/lab-sheet.ts`):** `LabSample.scenario` guarda escenario, variante, observador, tramo, elevación, azimut, ρ, τ, FSPL, Doppler (residual y bruto), PIRE, G/T, C/N₀, C/N, ancho de banda y estado SIB19. El CSV agrega 17 columnas (`scenario_id` … `sc_sib19`) antes de `notes`; la ficha PNG/PDF incluye el bloque «Escenario» y rotula el enlace del dock como modelo genérico. El `configHash` incluye el escenario. Las sesiones anteriores (sin `scenario`) se siguen cargando y los ids desconocidos se rechazan.
+- **SIB19 (`src/core/scenarios.ts`):** `sib19Status()` muestra siempre Doppler bruto → residual (factor `SIB19_RESIDUAL_FACTOR = 0.002`); con SIB19 apagado indica cuánto quedaría con la precompensación. Si |f_D| < 1 kHz (pico del pase) avisa que conviene usar −2,5 min o +2,5 min. La celda Doppler muestra `residual (bruto …)`.
+- Verificado con **17 archivos / 86 pruebas** en verde, `tsc --noEmit`, `vite build` e inspección en Edge headless `1600×900` (escenarios A y C, muestra + CSV + ficha PNG).
 
 ---
 

@@ -1,8 +1,26 @@
 {
   "schema": 1,
   "latest": "2.3.4",
-  "latestBeta": "2.4.0-beta.8",
+  "latestBeta": "2.4.0-beta.9",
   "versions": [
+    {
+      "version": "2.4.0-beta.9",
+      "channel": "beta",
+      "date": "2026-12-05",
+      "notes": "Beta 9: correcciones del informe. El dock antepone el C/N propio del escenario activo al modelo genérico del arreglo; las muestras del laboratorio, el CSV (17 columnas nuevas sc_*) y la ficha PNG/PDF guardan la telemetría del escenario; SIB19 muestra el Doppler bruto y el residual y avisa cuando el pico del pase oculta el efecto.",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/BeamLabLEO-2.4.0-beta.9.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/BeamLabLEO-2.4.0-beta.9-portable.zip",
+      "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.4.0-beta.9",
+      "downloads": {
+        "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/beamlab-leo.exe",
+        "windowsInstaller": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/BeamLab.LEO_2.4.0-beta.9_x64-setup.exe",
+        "linuxAppImage": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/BeamLab.LEO_2.4.0-beta.9_amd64.AppImage",
+        "linuxDeb": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/BeamLab.LEO_2.4.0-beta.9_amd64.deb",
+        "macDmg": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.9/BeamLab.LEO_2.4.0-beta.9_aarch64.dmg"
+      },
+      "size": 5083613,
+      "sha256": "655ad389ab6d154dc11396d771644ce6caa8e86f51588b753d65370b648d4b61"
+    },
     {
       "version": "2.4.0-beta.8",
       "channel": "beta",

@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "Si usas BeamLab LEO en un trabajo académico, cita el repositorio."
 title: "BeamLab LEO: simulador interactivo de beamforming satelital"
-version: 2.4.0-beta.8
-date-released: "2026-11-26"
+version: 2.4.0-beta.9
+date-released: "2026-12-05"
 authors:
   - family-names: Cornejo Cruz
     given-names: Jhorel Kennedy

@@ -77,8 +77,31 @@ export interface LabSample {
     coverage: number | null;
   };
   shaped: { coverage: number; spillDb: number; directivityDbi: number } | null;
+  /** Telemetría del escenario activo (null en modo libre o en sesiones anteriores a 2.4.0-beta.9). */
+  scenario: ScenarioSnapshot | null;
   notes: string;
   configHash: string;
+}
+
+/** Presupuesto y geometría propios del escenario, independientes del modelo genérico del dock. */
+export interface ScenarioSnapshot {
+  id: string;
+  variant: string;
+  observer: string;
+  linkLabel: string;
+  elevationDeg: number;
+  azimuthDeg: number;
+  slantKm: number;
+  delayMs: number;
+  fsplDb: number;
+  dopplerHz: number;
+  rawDopplerHz: number;
+  eirpDbW: number;
+  gtDbK: number;
+  cn0DbHz: number;
+  cnDb: number;
+  bandwidthHz: number;
+  sib19: boolean | null;
 }
 
 const round = (v: number, decimals = 3): number => {
@@ -119,6 +142,30 @@ export function createSession(): LabSession {
   };
 }
 
+const scenarioSnapshot = (d: Derived): ScenarioSnapshot | null => {
+  const sc = d.scenario;
+  if (!sc) return null;
+  return {
+    id: sc.id,
+    variant: sc.variantId,
+    observer: sc.observer.name,
+    linkLabel: sc.linkLabel,
+    elevationDeg: round(sc.elevationDeg, 3),
+    azimuthDeg: round(sc.azimuthDeg, 3),
+    slantKm: round(sc.slantKm, 2),
+    delayMs: round(sc.delayMs, 3),
+    fsplDb: round(sc.fsplDb, 2),
+    dopplerHz: round(sc.dopplerHz, 1),
+    rawDopplerHz: round(sc.rawDopplerHz, 1),
+    eirpDbW: round(sc.eirpDbW, 2),
+    gtDbK: round(sc.gtDbK, 2),
+    cn0DbHz: round(sc.cn0DbHz, 2),
+    cnDb: round(sc.cnDb, 2),
+    bandwidthHz: sc.bandwidthHz,
+    sib19: sc.sib19 ? sc.sib19.enabled : null,
+  };
+};
+
 export function buildSample(state: SimState, d: Derived, notes = ''): LabSample {
   const a = d.activeMetrics;
   const target = d.activeBeam?.target ?? (state.mode === 'spot' ? state.spotTarget : state.mode === 'shaped' ? state.shapedCenter : null);
@@ -145,6 +192,11 @@ export function buildSample(state: SimState, d: Derived, notes = ''): LabSample 
     bandwidthMHz: state.bandwidthMHz,
     rainMarginDb: state.rainMarginDb,
     usersPerBeam: state.usersPerBeam,
+    scenarioId: state.scenarioId,
+    scenarioVariant: state.scenarioVariant,
+    scenarioObserver: state.scenarioObserver.id,
+    scenarioBeamTracking: state.scenarioBeamTracking,
+    scenarioSib19: state.scenarioSib19,
   }));
   return {
     schema: LAB_SCHEMA,
@@ -190,6 +242,7 @@ export function buildSample(state: SimState, d: Derived, notes = ''): LabSample 
       spillDb: round(d.shaped.spillDb, 2),
       directivityDbi: round(d.shaped.directivityDb, 2),
     } : null,
+    scenario: scenarioSnapshot(d),
     notes,
     configHash,
   };
@@ -219,6 +272,7 @@ const VALID_MODES = new Set(['global', 'spot', 'cellular', 'shaped']);
 const VALID_TAPERS = new Set(['uniform', 'kaiser25', 'kaiser30', 'kaiser40', 'hann']);
 const VALID_QUANT_MODES = new Set(['ideal', 'realtime', 'analysis']);
 const VALID_LINK_DIRS = new Set(['downlink', 'uplink']);
+const VALID_SCENARIOS = new Set(['report-amazonas5', 'report-starlink11200', 'report-nr-ntn']);
 
 function asRecord(v: unknown, label: string): Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) {
@@ -313,6 +367,35 @@ function validateSample(raw: unknown, idx: number): LabSample {
     };
   }
 
+  let scenario: ScenarioSnapshot | null = null;
+  if (o.scenario !== undefined && o.scenario !== null) {
+    const sc = asRecord(o.scenario, `${prefix}.scenario`);
+    const sp = `${prefix}.scenario`;
+    scenario = {
+      id: (() => {
+        const v = asStr(sc.id, `${sp}.id`, 64);
+        if (!VALID_SCENARIOS.has(v)) throw new Error(`${sp}.id: escenario inválido.`);
+        return v;
+      })(),
+      variant: asStr(sc.variant, `${sp}.variant`, 64),
+      observer: asStr(sc.observer, `${sp}.observer`, 128),
+      linkLabel: asStr(sc.linkLabel, `${sp}.linkLabel`, 128),
+      elevationDeg: asNum(sc.elevationDeg, `${sp}.elevationDeg`),
+      azimuthDeg: asNum(sc.azimuthDeg, `${sp}.azimuthDeg`),
+      slantKm: asNum(sc.slantKm, `${sp}.slantKm`),
+      delayMs: asNum(sc.delayMs, `${sp}.delayMs`),
+      fsplDb: asNum(sc.fsplDb, `${sp}.fsplDb`),
+      dopplerHz: asNum(sc.dopplerHz, `${sp}.dopplerHz`),
+      rawDopplerHz: asNum(sc.rawDopplerHz, `${sp}.rawDopplerHz`),
+      eirpDbW: asNum(sc.eirpDbW, `${sp}.eirpDbW`),
+      gtDbK: asNum(sc.gtDbK, `${sp}.gtDbK`),
+      cn0DbHz: asNum(sc.cn0DbHz, `${sp}.cn0DbHz`),
+      cnDb: asNum(sc.cnDb, `${sp}.cnDb`),
+      bandwidthHz: asNum(sc.bandwidthHz, `${sp}.bandwidthHz`),
+      sib19: sc.sib19 === null ? null : asBool(sc.sib19, `${sp}.sib19`),
+    };
+  }
+
   return {
     schema: LAB_SCHEMA,
     id: asStr(o.id, `${prefix}.id`, 64),
@@ -368,6 +451,7 @@ function validateSample(raw: unknown, idx: number): LabSample {
       coverage: asNullableNum(sys.coverage, `${prefix}.system.coverage`),
     },
     shaped,
+    scenario,
     notes: asStr(o.notes, `${prefix}.notes`, MAX_NOTES),
     configHash: asStr(o.configHash, `${prefix}.configHash`, 64),
   };
@@ -405,7 +489,10 @@ export const CSV_COLUMNS = [
   'dl_cn0', 'dl_cn', 'dl_modcod', 'dl_margin', 'dl_throughput', 'dl_eirp', 'dl_freq',
   'ul_cn0', 'ul_cn', 'ul_modcod', 'ul_margin', 'ul_throughput', 'ul_eirp', 'ul_freq',
   'limiting_link', 'beams', 'rf_power_w', 'spectrum_mhz', 'capacity_mbps', 'per_user_mbps',
-  'coverage', 'shaped_spill_db', 'notes', 'config_hash',
+  'coverage', 'shaped_spill_db',
+  'scenario_id', 'scenario_variant', 'sc_observer', 'sc_link', 'sc_elev_deg', 'sc_az_deg', 'sc_slant_km', 'sc_delay_ms',
+  'sc_fspl_db', 'sc_doppler_hz', 'sc_raw_doppler_hz', 'sc_eirp_dbw', 'sc_gt_dbk', 'sc_cn0_dbhz', 'sc_cn_db', 'sc_bw_hz', 'sc_sib19',
+  'notes', 'config_hash',
 ] as const;
 
 export function samplesToCsv(session: LabSession): string {
@@ -413,6 +500,7 @@ export function samplesToCsv(session: LabSession): string {
   for (const s of session.samples) {
     const dl = s.links.downlink;
     const ul = s.links.uplink;
+    const sc = s.scenario;
     const row = [
       s.id, s.timestamp, session.id, s.appVersion, s.mode,
       s.target?.lat, s.target?.lon, s.orbit.altKm, s.orbit.incDeg, s.orbit.raanDeg, s.orbit.subLatDeg, s.orbit.subLonDeg, s.orbit.speedKmS,
@@ -422,7 +510,11 @@ export function samplesToCsv(session: LabSession): string {
       dl?.cn0DbHz, dl?.cnDb, dl?.modcod, dl?.marginDb, dl?.throughputMbps, dl?.eirpDbW, dl?.freqGHz,
       ul?.cn0DbHz, ul?.cnDb, ul?.modcod, ul?.marginDb, ul?.throughputMbps, ul?.eirpDbW, ul?.freqGHz,
       s.links.limiting, s.system.beams, s.system.rfPowerW, s.system.spectrumMHz, s.system.capacityMbps, s.system.perUserMbps,
-      s.system.coverage, s.shaped?.spillDb, s.notes, s.configHash,
+      s.system.coverage, s.shaped?.spillDb,
+      sc?.id, sc?.variant, sc?.observer, sc?.linkLabel, sc?.elevationDeg, sc?.azimuthDeg, sc?.slantKm, sc?.delayMs,
+      sc?.fsplDb, sc?.dopplerHz, sc?.rawDopplerHz, sc?.eirpDbW, sc?.gtDbK, sc?.cn0DbHz, sc?.cnDb, sc?.bandwidthHz,
+      sc ? (sc.sib19 == null ? '' : sc.sib19 ? 'on' : 'off') : null,
+      s.notes, s.configHash,
     ];
     rows.push(row.map(csvCell).join(','));
   }

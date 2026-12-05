@@ -7,7 +7,10 @@ import {
   DEFAULT_OBSERVER,
   orbitForScenario,
   REPORT_PASS_EPOCH_MS,
+  scenarioLinkSummary,
+  sib19Status,
 } from '../src/core/scenarios';
+import { buildSample, createSession, samplesToCsv, validateLabSession } from '../src/core/lab';
 import { Engine } from '../src/engine';
 import { defaultState } from '../src/state';
 
@@ -159,5 +162,87 @@ describe('Escenarios LTE y 5G del informe técnico (Quilca 16.7°S, 72.4°O)', (
     const engN256 = engineForScenario('report-nr-ntn', 'n256', 0);
     expect(engN256.derived.scenario?.bandSummary).toContain('1980–2010');
     expect(engN256.derived.scenario?.bandSummary).toContain('2170–2200');
+  });
+
+  it('2.4.0-beta.9: el resumen del dock usa el presupuesto propio del escenario, no el genérico', () => {
+    const a = engineForScenario('report-amazonas5', 'ku-backhaul').derived;
+    const sc = a.scenario!;
+    expect(sc.bandwidthHz).toBe(36e6);
+    expect(sc.cn0DbHz - sc.cnDb).toBeCloseTo(10 * Math.log10(36e6), 2);
+    const txt = scenarioLinkSummary(sc);
+    expect(txt).toContain('Escenario A');
+    expect(txt).toContain(`C/N +${sc.cnDb.toFixed(2)} dB en 36 MHz`);
+    // El modelo genérico del dock es distinto; el resumen no debe tomar su C/N.
+    expect(Math.abs(a.links.downlink!.cnDb - sc.cnDb)).toBeGreaterThan(1);
+
+    const b = engineForScenario('report-starlink11200', 'ref-2ghz').derived.scenario!;
+    expect(b.bandwidthHz).toBe(180e3);
+    expect(scenarioLinkSummary(b)).toContain('180 kHz');
+    expect(b.linkLabel).toMatch(/Subida/);
+    const c = engineForScenario('report-nr-ntn', 'n255').derived.scenario!;
+    expect(c.bandwidthHz).toBe(10e6);
+    expect(c.linkLabel).toMatch(/Bajada/);
+  });
+
+  it('2.4.0-beta.9: las muestras del laboratorio guardan la telemetría del escenario y el CSV la exporta', () => {
+    const eng = engineForScenario('report-amazonas5', 'ku-backhaul');
+    const sample = buildSample(eng.state, eng.derived, 'A');
+    expect(sample.scenario).not.toBeNull();
+    expect(sample.scenario!.id).toBe('report-amazonas5');
+    expect(sample.scenario!.cnDb).toBeCloseTo(eng.derived.scenario!.cnDb, 2);
+    expect(sample.scenario!.elevationDeg).toBeCloseTo(66.4, 1);
+
+    const session = createSession();
+    session.samples.push(sample);
+    const lines = samplesToCsv(session).trim().split('\n');
+    // Separa respetando comillas: el observador «Quilca, Arequipa» lleva coma.
+    const splitCsv = (l: string): string[] => {
+      const out: string[] = [];
+      let cur = '';
+      let quoted = false;
+      for (let i = 0; i < l.length; i++) {
+        const ch = l[i];
+        if (quoted) {
+          if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') quoted = false; else cur += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur);
+      return out;
+    };
+    const head = lines[0].split(',');
+    const row = splitCsv(lines[1]);
+    expect(row).toHaveLength(head.length);
+    expect(head).toContain('sc_cn_db');
+    expect(Number(row[head.indexOf('sc_cn_db')])).toBeCloseTo(sample.scenario!.cnDb, 2);
+    expect(row[head.indexOf('scenario_id')]).toBe('report-amazonas5');
+    expect(Number(row[head.indexOf('sc_bw_hz')])).toBe(36e6);
+
+    // Sesiones anteriores (sin campo scenario) siguen cargando; ids desconocidos se rechazan.
+    const raw = JSON.parse(JSON.stringify(session));
+    delete raw.samples[0].scenario;
+    expect(validateLabSession(raw).samples[0].scenario).toBeNull();
+    const bad = JSON.parse(JSON.stringify(session));
+    bad.samples[0].scenario.id = 'otro';
+    expect(() => validateLabSession(bad)).toThrow();
+
+    const free = buildSample(defaultState(), new Engine(defaultState()).derived);
+    expect(free.scenario).toBeNull();
+  });
+
+  it('2.4.0-beta.9: SIB19 muestra Doppler bruto y residual y avisa cuando el pico lo oculta', () => {
+    const peak = engineForScenario('report-nr-ntn', 'n255').derived.scenario!;
+    expect(Math.abs(peak.rawDopplerHz)).toBeLessThan(1000);
+    expect(peak.sib19!.status).toMatch(/±?2,5 min/);
+
+    const edge = engineForScenario('report-nr-ntn', 'n255', -150).derived.scenario!;
+    expect(Math.abs(edge.rawDopplerHz)).toBeGreaterThan(10_000);
+    expect(Math.abs(edge.dopplerHz)).toBeLessThan(Math.abs(edge.rawDopplerHz) * 0.01);
+    expect(edge.sib19!.status).toContain('kHz');
+    expect(edge.sib19!.status).not.toMatch(/2,5 min/);
+
+    const off = sib19Status(false, 30_000, 30_000);
+    expect(off).toContain('+30.00 kHz');
+    expect(off).toContain('+60 Hz');
   });
 });

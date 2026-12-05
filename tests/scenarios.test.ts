@@ -5,6 +5,8 @@ import { computePassWindows, observerLookAngles, propagate, radialDoppler } from
 import {
   buildScenarioSetup,
   DEFAULT_OBSERVER,
+  NTN_SERVICE_TX_GAIN_DBI,
+  NTN_SERVICE_TX_POWER_W,
   orbitForScenario,
   REPORT_PASS_EPOCH_MS,
   scenarioLinkSummary,
@@ -182,6 +184,17 @@ describe('Escenarios LTE y 5G del informe técnico (Quilca 16.7°S, 72.4°O)', (
     const c = engineForScenario('report-nr-ntn', 'n255').derived.scenario!;
     expect(c.bandwidthHz).toBe(10e6);
     expect(c.linkLabel).toMatch(/Bajada/);
+  });
+
+  it('2.4.0-beta.10: el escenario C usa su propia potencia de servicio, no el deslizador genérico', () => {
+    const eng = engineForScenario('report-nr-ntn', 'n255', -120);
+    const before = eng.derived.scenario!;
+    expect(before.eirpDbW).toBeCloseTo(10 * Math.log10(NTN_SERVICE_TX_POWER_W) + NTN_SERVICE_TX_GAIN_DBI, 6);
+    eng.state.ptxW = 80;
+    eng.update();
+    const after = eng.derived.scenario!;
+    expect(after.eirpDbW).toBeCloseTo(before.eirpDbW, 9);
+    expect(after.cnDb).toBeCloseTo(before.cnDb, 9);
   });
 
   it('2.4.0-beta.9: las muestras del laboratorio guardan la telemetría del escenario y el CSV la exporta', () => {

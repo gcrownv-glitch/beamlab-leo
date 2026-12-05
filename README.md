@@ -23,6 +23,7 @@ La aplicación está en español porque el curso se dicta en español. El códig
 - Activar cuantización de fase y amplitud, añadir errores residuales y comparar el patrón ideal con el exacto.
 - Leer un enlace de bajada y otro de subida, con sus C/N, MODCOD, margen y capacidad. La capacidad del sistema usa el peor de los dos.
 - Crear una sesión de laboratorio, tomar muestras, exportar una ficha PNG/PDF y respaldar los datos en JSON o CSV.
+- Abrir la sección **Escenarios** (2.4.0, beta): tres casos LTE/5G vistos desde Quilca, Arequipa. A es el backhaul GEO de Amazonas 5 en Ku/Ka, B es el paso de STARLINK-11200 en directo al celular y C es 5G NR-NTN transparente (Rel-17) con SIB19. Cada escenario tiene su propio presupuesto de enlace, que el dock muestra antes del modelo genérico.
 
 ## Cómo ejecutarlo
 
@@ -75,7 +76,7 @@ La web es la vía más rápida:
 
 <https://gcrownv-glitch.github.io/beamlab-leo/>
 
-También hay paquetes de escritorio en [GitHub Releases](https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.3.4):
+También hay paquetes de escritorio en [GitHub Releases](https://github.com/gcrownv-glitch/beamlab-leo/releases). La última estable es [v2.3.4](https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.3.4); la rama 2.4.0 se publica como *pre-release* (`v2.4.0-beta.N`) hasta cerrarla:
 
 - **Windows:** `BeamLab.LEO_2.3.4_x64-setup.exe` es el instalador (incluye desinstalador); `beamlab-leo.exe` es portable y no instala nada.
 - **Ubuntu:** `.deb` para el gestor de paquetes y `.AppImage` para ejecutar sin instalar.
@@ -120,7 +121,9 @@ El motor recibe el estado, propaga la órbita, calcula el patrón y los haces, y
 npm test
 ```
 
-Son 33 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de antena, arreglo y taper, cuantización, síntesis, enlace bidireccional, presupuesto y laboratorio. El build de Tauri se compila en GitHub Actions para Ubuntu, Windows y macOS ARM.
+Son 88 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de antena, arreglo y taper, cuantización, síntesis, enlace bidireccional con umbrales ETSI y roll-off, presupuesto, escenarios LTE/5G y laboratorio. `npm run lint` pasa ESLint.
+
+En GitHub Actions, `ci.yml` corre lint, tipos, pruebas, build y `cargo check` en cada pull request y en `main`. El build de Tauri (`desktop.yml`) se compila para Ubuntu, Windows y macOS ARM al subir una etiqueta `v*`. Las acciones están fijadas por SHA.
 
 ## Documentación
 
@@ -129,7 +132,7 @@ Son 33 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de a
 - [Laboratorio y datos](docs/laboratorio.md)
 - [Tauri](docs/tauri.md)
 - [Portable y versiones](docs/portable.md)
-- [Despliegue](docs/deploy.md)
+- [Despliegue](docs/deploy.md). El sitio oficial está en GitHub Pages, que no envía cabeceras propias, así que la CSP se inserta como `<meta>` al desplegar (`scripts/inject-csp.mjs`). `vercel.json` y `netlify.toml` se conservan para quien quiera publicar una copia en Vercel o Netlify con las mismas cabeceras.
 - [Auditoría técnica](docs/auditoria.md)
 - [Registro de cambios](CHANGELOG.md)
 

@@ -331,7 +331,7 @@ export function buildScenarioSetup(
     n: 16,
     dx: 0.5,
     q: 1,
-    ptxW: 25,
+    ptxW: NTN_SERVICE_TX_POWER_W,
     uplinkPowerW: 0.2,
     terminalId: 'phone',
     rxGainDbi: -3,
@@ -465,6 +465,13 @@ export const SIB19_VISIBLE_HZ = 1000;
 
 /** Fracción del Doppler que queda tras la precompensación con efemérides SIB19. */
 export const SIB19_RESIDUAL_FACTOR = 0.002;
+
+/**
+ * Potencia propia del haz de servicio del escenario C (W). Es fija para que el
+ * C/N del escenario no cambie al mover el control de potencia del modelo generico.
+ */
+export const NTN_SERVICE_TX_POWER_W = 25;
+export const NTN_SERVICE_TX_GAIN_DBI = 28.5;
 
 /**
  * Texto del estado SIB19. Siempre muestra el Doppler bruto y el residual juntos,
@@ -695,8 +702,8 @@ export function evaluateScenarioTelemetry(
   const svcLink = linkBudget({
     slantKm: look.slantKm,
     freqGHz: freqCalcGHz,
-    txPowerW: s.ptxW,
-    txGainDbi: 28.5,
+    txPowerW: NTN_SERVICE_TX_POWER_W,
+    txGainDbi: NTN_SERVICE_TX_GAIN_DBI,
     rxGainDbi: -3,
     noiseFigureDb: 7,
     bandwidthMHz: 10,

@@ -1,0 +1,6 @@
+dist
+release
+src-tauri
+docs
+portable
+package-lock.json

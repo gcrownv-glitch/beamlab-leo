@@ -1,8 +1,26 @@
 {
   "schema": 1,
   "latest": "2.3.4",
-  "latestBeta": "2.4.0-beta.9",
+  "latestBeta": "2.4.0-beta.10",
   "versions": [
+    {
+      "version": "2.4.0-beta.10",
+      "channel": "beta",
+      "date": "2026-12-05",
+      "notes": "Beta 10: correcciones de la auditoría. Umbrales MODCOD de ETSI EN 302 307 en Es/N0 con roll-off 0,05 (capacidad Rs·η); potencia propia del escenario C; enlaces externos y guardado binario en Tauri; CI con lint, pruebas y cargo check; CSP en Pages; descargas 2.3.1–2.3.4 restauradas.",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/BeamLabLEO-2.4.0-beta.10.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/BeamLabLEO-2.4.0-beta.10-portable.zip",
+      "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.4.0-beta.10",
+      "downloads": {
+        "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/beamlab-leo.exe",
+        "windowsInstaller": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/BeamLab.LEO_2.4.0-beta.10_x64-setup.exe",
+        "linuxAppImage": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/BeamLab.LEO_2.4.0-beta.10_amd64.AppImage",
+        "linuxDeb": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/BeamLab.LEO_2.4.0-beta.10_amd64.deb",
+        "macDmg": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.10/BeamLab.LEO_2.4.0-beta.10_aarch64.dmg"
+      },
+      "size": 5078317,
+      "sha256": "5d876891193447ea49051dc185be44b4aa92a078ad718b9e8564f7803ff93b16"
+    },
     {
       "version": "2.4.0-beta.9",
       "channel": "beta",
@@ -61,8 +79,8 @@
       "version": "2.3.4",
       "date": "2026-11-17",
       "notes": "Cobertura celular solo por región y versión visible en la cabecera.",
-      "html": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.4.html",
-      "zip": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.4-portable.zip",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.4/BeamLabLEO-2.3.4.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.4/BeamLabLEO-2.3.4-portable.zip",
       "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.3.4",
       "downloads": {
         "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.4/beamlab-leo.exe",
@@ -78,8 +96,8 @@
       "version": "2.3.3",
       "date": "2026-11-17",
       "notes": "Recorta el haz puntual a su huella y corrige el cono 3D.",
-      "html": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.3.html",
-      "zip": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.3-portable.zip",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.3/BeamLabLEO-2.3.3.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.3/BeamLabLEO-2.3.3-portable.zip",
       "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.3.3",
       "downloads": {
         "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.3/beamlab-leo.exe",
@@ -95,8 +113,8 @@
       "version": "2.3.2",
       "date": "2026-11-17",
       "notes": "Corrige el cono del haz y aclara la cobertura visible.",
-      "html": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.2.html",
-      "zip": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.2-portable.zip",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.2/BeamLabLEO-2.3.2.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.2/BeamLabLEO-2.3.2-portable.zip",
       "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.3.2",
       "downloads": {
         "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.2/beamlab-leo.exe",
@@ -112,8 +130,8 @@
       "version": "2.3.1",
       "date": "2026-11-17",
       "notes": "Corrige pinch, cobertura, exportaciones y rendimiento Tauri.",
-      "html": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.1.html",
-      "zip": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.1-portable.zip",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.1/BeamLabLEO-2.3.1.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.1/BeamLabLEO-2.3.1-portable.zip",
       "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.3.1",
       "downloads": {
         "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.1/beamlab-leo.exe",

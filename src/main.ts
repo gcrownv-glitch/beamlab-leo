@@ -25,6 +25,7 @@ import type { ArrayConfig } from './core/array';
 import type { ShapedRegionId } from './state';
 import { runShapedSynthesisJob, type ShapedSynthesisOutput } from './core/synthesis';
 import { buildLabSheet, exportPdf, exportPng, sheetFilename } from './lab-sheet';
+import { installExternalLinkHandler } from './save';
 import SynthWorker from './workers/synth.worker?worker&inline';
 import type { SynthWorkerResponse } from './workers/synth.worker';
 
@@ -869,4 +870,5 @@ class App {
   };
 }
 
+installExternalLinkHandler();
 new App();

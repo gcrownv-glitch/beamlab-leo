@@ -525,7 +525,7 @@ export function elementsOverPoint(
   const sinInc = Math.sin(inc);
   let ratio = sinInc !== 0 ? Math.sin(lat) / sinInc : 0;
   ratio = Math.max(-1, Math.min(1, ratio));
-  let u = Math.asin(ratio) + alongDeg * DEG;
+  const u = Math.asin(ratio) + alongDeg * DEG;
   const x = Math.cos(u);
   const y = Math.sin(u) * Math.cos(inc);
   const lonEci = Math.atan2(y, x);

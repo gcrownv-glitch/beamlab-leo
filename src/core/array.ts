@@ -380,7 +380,7 @@ export function powerAtOffset(grid: PatternGrid, beam: Beam, deltaRad: number, q
     Math.cos(th),
   ];
   let axis: [number, number, number] = [d[1], -d[0], 0];
-  let al = Math.hypot(axis[0], axis[1], axis[2]);
+  const al = Math.hypot(axis[0], axis[1], axis[2]);
   if (al < 1e-9) axis = [1, 0, 0];
   else axis = [axis[0] / al, axis[1] / al, 0];
   const r = rotateAround(d, axis, deltaRad * axisSign);

@@ -256,7 +256,7 @@ export function buildLabSheet(
   row('DL C/N · MODCOD', dl ? `${dl.cnDb.toFixed(1)} dB · ${dl.modcod}` : '—');
   row('UL C/N · MODCOD', ul ? `${ul.cnDb.toFixed(1)} dB · ${ul.modcod}` : '—');
   row('Throughput DL/UL', dl && ul ? `${dl.throughputMbps.toFixed(0)} / ${ul.throughputMbps.toFixed(0)} Mbps` : '—');
-  row('Limita', data.links.limiting ?? '—', amber);
+  row('Limita', data.links.limiting === 'uplink' ? 'subida' : data.links.limiting === 'downlink' ? 'bajada' : '—', amber);
   row('Cap. sistema', `${fmt(data.links.capacityMbps, 0)} Mbps`);
   row('Cobertura', data.links.coverage != null ? `${(data.links.coverage * 100).toFixed(0)} %` : '—');
 

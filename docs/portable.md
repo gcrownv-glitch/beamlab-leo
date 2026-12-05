@@ -23,8 +23,10 @@ El HTML lleva **todo dentro**: JavaScript, CSS, texturas y fuentes. No necesita 
 
 Descargas:
 
-- App: <https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.4.html>
-- ZIP con launcher: <https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.4-portable.zip>
+- App: <https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.4/BeamLabLEO-2.3.4.html>
+- ZIP con launcher: <https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.4/BeamLabLEO-2.3.4-portable.zip>
+
+> Desde diciembre de 2026 los HTML y ZIP portables se descargan desde los adjuntos de cada release, no desde GitHub Pages. Pages publica solo la versión vigente; las anteriores se quitaron de `docs/portable/` para aligerar el repositorio y sus enlaces daban 404. Los archivos de 2.3.1 a 2.3.4 se recuperaron del historial de git y se adjuntaron a sus releases.
 - Selector: <https://gcrownv-glitch.github.io/beamlab-leo/versiones.html>
 
 El `.exe` **no es un navegador embebido**: es un lanzador mínimo que abre el HTML con Edge en modo app (`--app=...`). Si no encuentra Edge, prueba Chrome y, si tampoco, abre el navegador predeterminado. No instala nada.
@@ -79,7 +81,7 @@ No hay servidor propio. Se usa GitHub Pages + un manifiesto JSON.
       "version": "2.3.4",
       "date": "2026-11-15",
       "notes": "Enlace bidireccional, cuantización y guía de 10 pasos.",
-      "html": "https://gcrownv-glitch.github.io/beamlab-leo/BeamLabLEO-2.3.4.html",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.3.4/BeamLabLEO-2.3.4.html",
       "size": 3574637,
       "sha256": "..."
     }

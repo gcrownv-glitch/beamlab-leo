@@ -43,15 +43,50 @@ fn sanitize_filename(raw: &str, allowed_ext: &str) -> String {
     format!("{safe_stem}.{allowed_ext}")
 }
 
+/// Decodifica `encodeURIComponent` (las cabeceras HTTP solo admiten ASCII).
+fn percent_decode(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(v) = u8::from_str_radix(hex, 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Abre el diálogo nativo desde Rust, valida la extensión permitida y escribe
 /// únicamente los bytes de exportación en la ruta elegida por el usuario.
 #[tauri::command]
 async fn save_export(
     app: tauri::AppHandle,
-    filename: String,
-    data: Vec<u8>,
-    open_after: bool,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<Option<String>, String> {
+    // El frontend envía los bytes como cuerpo binario (sin serializar a JSON) y
+    // el nombre y la opción de apertura en cabeceras.
+    let data: Vec<u8> = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
+        _ => return Err("Se esperaba el contenido binario del archivo.".to_string()),
+    };
+    let header = |key: &str| -> Option<String> {
+        request
+            .headers()
+            .get(key)
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.to_string())
+    };
+    let filename = header("x-beamlab-filename")
+        .map(|v| percent_decode(&v))
+        .ok_or_else(|| "Falta el nombre del archivo.".to_string())?;
+    let open_after = header("x-beamlab-open").as_deref() == Some("1");
     if data.len() > MAX_EXPORT_BYTES {
         return Err(format!(
             "Archivo demasiado grande ({} bytes > límite de 50 MB).",

@@ -1,4 +1,28 @@
-﻿# Auditoría técnica y de producto — BeamLab LEO 2.3.4
+﻿# Auditoría técnica y de producto — BeamLab LEO
+
+## Revisión 2.4.0-beta.9 (2026-12-05) y estado en 2.4.0-beta.10
+
+| # | Hallazgo | Estado en beta.10 |
+|---|---|---|
+| 1 | Descargas 2.3.1–2.3.4 con 404 en Pages | Corregido: archivos recuperados del historial, adjuntos a cada release y URL nuevas en `versions.json` |
+| 2 | Umbrales MODCOD distintos de ETSI | Corregido: Es/N0 de EN 302 307-1 Tabla 13 y EN 302 307-2 Tabla 20a |
+| 3 | Avisos de `npm audit` | Corregido: 0 vulnerabilidades |
+| 4 | `Cargo.lock` sin versionar | Corregido: generado por `cargo check` en CI y versionado |
+| 5 | Escenario C dependía de la potencia genérica | Corregido: potencia propia de 25 W |
+| 6 | Enlaces externos en Tauri | Corregido: `openUrl` del plugin opener |
+| 7 | Documentación desactualizada | Corregido: README, CHANGELOG, portable y esta auditoría |
+| 8 | Throughput sin roll-off | Corregido: Rs = B/(1+α), α = 0,05 |
+| 9 | Sin ESLint/Prettier, sin CI en PR, acciones por etiqueta | Corregido |
+| 10 | Doble build web en CI | Corregido |
+| 11 | Bytes de exportación como array JSON | Corregido: cuerpo binario crudo |
+| 12 | `vercel.json`/`netlify.toml` y CSP en Pages | Documentados; CSP como `<meta>` en Pages |
+| 13 | «Limita: uplink» en la ficha | Corregido: subida/bajada |
+| 14 | `.git` de 72 MB por ZIP antiguos | No se corrige: exige reescribir la historia y forzar el push, lo que rompe clones y enlaces a commits |
+| 15 | Paquetes JS de Tauri sin uso | `plugin-dialog` retirado; `plugin-opener` ahora se usa |
+
+---
+
+## Auditoría 2.3.4 (2026-11-12)
 
 **Fecha:** 2026-11-12  
 **Auditor:** Jhorel Kennedy Cornejo Cruz — IET UCSP  

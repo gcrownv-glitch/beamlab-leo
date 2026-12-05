@@ -431,32 +431,39 @@ $$
 
 y la selección de MODCOD y margen se evalúan sobre $C/(N+I)$ manteniendo separadas la capacidad por clúster y la capacidad agregada.
 
-### 5.2 MODCOD y umbral
+### 5.2 MODCOD, Es/N0 y roll-off
 
-No se usa Shannon como si fuera un módem real. El simulador elige el **MODCOD DVB-S2X** más alto cuyo umbral de C/N se cumple descontando 1 dB de margen de implementación ($C/N_{\text{ef}} = C/N - 1\text{ dB}$). El margen reportado se mide respecto al mismo umbral efectivo ($\text{margen} = C/N_{\text{ef}} - C/N_{\min}$), de modo que `outage` ocurre exactamente cuando el margen es negativo. La tabla es orientativa:
+No se usa Shannon como si fuera un módem real. Los umbrales de las normas ETSI están en $E_s/N_0$, con el ruido integrado en la tasa de símbolos $R_s$ y no en el ancho de banda ocupado $B=R_s(1+\alpha)$. Por eso el simulador calcula
 
-| MODCOD | C/N mínimo | Eficiencia espectral |
-|---|---:|---:|
-| QPSK 1/4 | −2,4 dB | 0,49 bit/s/Hz |
-| QPSK 1/2 | +1,0 dB | 0,99 |
-| QPSK 3/4 | +3,8 dB | 1,49 |
-| 8PSK 2/3 | +5,5 dB | 1,98 |
-| 8PSK 3/4 | +6,8 dB | 2,22 |
-| 16APSK 2/3 | +8,5 dB | 2,64 |
-| 16APSK 3/4 | +10,5 dB | 3,03 |
-| 32APSK 3/4 | +12,8 dB | 3,50 |
-| 32APSK 4/5 | +14,5 dB | 4,00 |
-| 64APSK 5/6 | +19,5 dB | 5,00 |
+$$
+\frac{E_s}{N_0}=\frac{C}{N_0}-10\log_{10}R_s=\frac{C}{N}+10\log_{10}(1+\alpha),\qquad \alpha=0{,}05,
+$$
 
-Si ningún MODCOD cumple, el enlace queda en **outage**: capacidad cero y “sin enlace” en la interfaz. La capacidad es agregada por haz: `C = B · η_espectral`; por usuario se divide entre el número de usuarios del haz.
+y elige el **MODCOD** más alto cuyo umbral se cumple después de descontar 1 dB de margen de implementación ($E_s/N_{0,\text{ef}} = E_s/N_0 - 1\text{ dB}$). El margen se mide respecto al mismo umbral efectivo, de modo que `outage` ocurre exactamente cuando el margen es negativo. Con C/I se combina primero $E_s/N_0$ con $C/I$.
+
+| MODCOD | $E_s/N_0$ ideal (AWGN) | Eficiencia [bit/símbolo] | Fuente |
+|---|---:|---:|---|
+| QPSK 1/4 | −2,35 dB | 0,490243 | EN 302 307-1, Tabla 13 |
+| QPSK 1/2 | 1,00 dB | 0,988858 | EN 302 307-1, Tabla 13 |
+| QPSK 3/4 | 4,03 dB | 1,487473 | EN 302 307-1, Tabla 13 |
+| 8PSK 3/5 | 5,50 dB | 1,779991 | EN 302 307-1, Tabla 13 |
+| 8PSK 2/3 | 6,62 dB | 1,980636 | EN 302 307-1, Tabla 13 |
+| 8PSK 3/4 | 7,91 dB | 2,228124 | EN 302 307-1, Tabla 13 |
+| 16APSK 2/3 | 8,97 dB | 2,637201 | EN 302 307-1, Tabla 13 |
+| 16APSK 3/4 | 10,21 dB | 2,966728 | EN 302 307-1, Tabla 13 |
+| 32APSK 3/4 | 12,73 dB | 3,703295 | EN 302 307-1, Tabla 13 |
+| 32APSK 4/5 | 13,64 dB | 3,951571 | EN 302 307-1, Tabla 13 |
+| 64APSK 5/6 | 16,55 dB | 4,933701 | EN 302 307-2, Tabla 20a |
+
+Si ningún MODCOD cumple, el enlace queda en **outage**: capacidad cero y “sin enlace” en la interfaz. La capacidad por haz es `C = R_s · η = B/(1+α) · η`; por usuario se divide entre el número de usuarios del haz. Hasta la 2.4.0-beta.9 la tabla usaba umbrales aproximados (por ejemplo 19,5 dB para 64APSK 5/6) y se calculaba `C = B · η`, lo que sobrestimaba la capacidad en torno a un 5 %.
 
 ### 5.3 Ejemplo con la configuración por defecto
 
 Con 20 W por haz en bajada, 4 W en el terminal y $G\approx26{,}2$ dBi con el patrón cuantizado (26,3 dBi ideal; pérdida de barrido de ~0,7 dB a ~23° off-nadir), terminal VSAT de 0,6 m ($G_{rx}=34$ dBi, NF 1,5 dB), 550 km (~595 km oblicuos, elevación ~66,4°), Ku 12/14 GHz:
 
-- **Bajada:** EIRP ≈ 39,2 dBW; $L_{fs}\approx169{,}5$ dB; $P_{rx}\approx-66{,}5$ dBm; $C/N_0\approx109{,}9$ dBHz; $C/N\approx29{,}9$ dB en 100 MHz → **64APSK 5/6** (500 Mbps, margen +9,4 dB).
-- **Subida:** EIRP del terminal ≈ 41,4 dBW; $L_{fs}\approx170{,}9$ dB; $T_{sys}\approx 515{,}7$ K; $C/N_0\approx99{,}3$ dBHz; $C/N\approx19{,}3$ dB en 100 MHz → **32APSK 4/5** (400 Mbps, margen +3,8 dB). La subida limita el enlace bidireccional; si el terminal baja a 1 W, cae a $C/N\approx13{,}3$ dB y pasa a **16APSK 3/4** (303 Mbps).
-- Capacidad por haz ≈ 400 Mbps; ≈ 20 Mbps por usuario con 20 usuarios. El sistema usa el mínimo de bajada y subida.
+- **Bajada:** EIRP ≈ 39,2 dBW; $L_{fs}\approx169{,}5$ dB; $P_{rx}\approx-66{,}5$ dBm; $C/N_0\approx109{,}9$ dBHz; $C/N\approx29{,}9$ dB en 100 MHz ($E_s/N_0\approx30{,}1$ dB) → **64APSK 5/6** (470 Mbps, margen +12,5 dB).
+- **Subida:** EIRP del terminal ≈ 41,4 dBW; $L_{fs}\approx170{,}9$ dB; $T_{sys}\approx 515{,}7$ K; $C/N_0\approx99{,}3$ dBHz; $C/N\approx19{,}3$ dB en 100 MHz ($E_s/N_0\approx19{,}6$ dB) → **64APSK 5/6** (470 Mbps, margen +2,0 dB). La subida es el lado con menos margen; si el terminal baja a 1 W, cae a $C/N\approx13{,}3$ dB y pasa a **16APSK 3/4** (282 Mbps).
+- Capacidad por haz ≈ 470 Mbps; ≈ 23,5 Mbps por usuario con 20 usuarios. El sistema usa el mínimo de bajada y subida.
 
 Con una antena isotrópica de 0 dBi, el mismo enlace queda en $C/N < -3$ dB y **outage**. Ese era el origen de los “0–3 Mbps” de la versión anterior: no era un throughput realista, era un receptor isotrópico.
 
@@ -466,7 +473,7 @@ El modo global, con $G\approx3{,}5$ dBi, baja mucho el C/N₀: la misma potencia
 
 ## 6. Validación
 
-Las 46 pruebas de `npm test` comprueban, entre otras cosas:
+Las 88 pruebas de `npm test` comprueban, entre otras cosas:
 
 | Prueba | Resultado esperado |
 |---|---|
@@ -482,7 +489,7 @@ Las 46 pruebas de `npm test` comprueban, entre otras cosas:
 | 16×16 uniforme, 0,5λ | $D\approx29{,}1$ dBi, HPBW 6,35°, SLL ≈−13 dB |
 | Kaiser −30 dB | SLL al menos 5 dB menor que uniforme, haz más ancho |
 | Fase de apuntamiento | rampa lineal $-\!2\pi d_x u$ |
-| Enlace VSAT 34 dBi | 64APSK 5/6, 500 Mbps/haz, 25 Mbps/usuario |
+| Enlace VSAT 34 dBi | 64APSK 5/6, $R_s\cdot\eta\approx470$ Mbps/haz |
 | Enlace isotrópico 0 dBi | outage, 0 Mbps |
 | Síntesis real Lima 100 km | cobertura >90 %, derrame <−12 dB, $16<D<28$ dBi |
 

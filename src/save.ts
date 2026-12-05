@@ -30,11 +30,13 @@ export async function saveBlob(blob: Blob, filename: string, preview = true): Pr
   if (isTauri()) {
     try {
       const { invoke } = await import('@tauri-apps/api/core');
-      const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
-      const path = await invoke<string | null>('save_export', {
-        filename,
-        data: bytes,
-        openAfter: preview,
+      // Cuerpo binario crudo: evita convertir cada byte en un número JSON.
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const path = await invoke<string | null>('save_export', bytes, {
+        headers: {
+          'x-beamlab-filename': encodeURIComponent(filename),
+          'x-beamlab-open': preview ? '1' : '0',
+        },
       });
       if (!path) return { saved: false };
       return { saved: true, path };
@@ -58,6 +60,30 @@ export async function saveBlob(blob: Blob, filename: string, preview = true): Pr
   } catch (err) {
     return { saved: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/**
+ * En la app de escritorio, un `<a target="_blank">` no abre el navegador del
+ * sistema. Intercepto esos clics y los paso al plugin opener (solo http/https).
+ */
+export function installExternalLinkHandler(): void {
+  if (!isTauri()) return;
+  document.addEventListener('click', (ev) => {
+    const target = ev.target as Element | null;
+    const a = target?.closest?.('a[target="_blank"]') as HTMLAnchorElement | null;
+    if (!a) return;
+    let url: URL;
+    try {
+      url = new URL(a.href);
+    } catch {
+      return;
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+    ev.preventDefault();
+    void import('@tauri-apps/plugin-opener')
+      .then(({ openUrl }) => openUrl(url.toString()))
+      .catch((err) => console.warn('No se pudo abrir el enlace externo', err));
+  });
 }
 
 export function saveText(text: string, filename: string, mime: string, preview = false): Promise<SaveResult> {

@@ -2,6 +2,27 @@
 
 Todas las modificaciones relevantes de BeamLab LEO.
 
+## [2.4.0-beta.10] — 2026-12-05 (pre-release)
+
+Correcciones de la auditoría de la beta 9.
+
+- **Enlace:** la tabla MODCOD usa los umbrales de Es/N0 de ETSI EN 302 307-1 (Tabla 13) y EN 302 307-2 (Tabla 20a), y se añade 8PSK 3/5. El MODCOD se elige con Es/N0 = C/N0 − 10·log10(Rs), con Rs = B/(1+α) y α = 0,05. La capacidad es Rs·η, unos 5 % menos que antes. Con la configuración por defecto la bajada da 64APSK 5/6, unos 470 Mbps por haz y +12,5 dB de margen.
+- **Escenario C:** la potencia del haz de servicio NR-NTN es fija (25 W, 28,5 dBi) y ya no depende del deslizador de potencia del modelo genérico.
+- **Escritorio:** los enlaces externos se abren con el plugin opener; las exportaciones viajan a Rust como bytes crudos y no como un arreglo JSON.
+- **CI:** nuevo workflow `ci.yml` (lint, tipos, pruebas, build y `cargo check`); acciones fijadas por SHA; la web ya no se compila dos veces en `desktop.yml`.
+- **Web:** CSP como `<meta>` en GitHub Pages; ESLint y Prettier; dependencias sin avisos de `npm audit` (vite 7.3.8, vitest 5.1.2, katex 0.19.1).
+- **Ficha:** «Limita: subida/bajada» en lugar de uplink/downlink.
+- **Descargas:** los HTML y ZIP portables de 2.3.1 a 2.3.4 vuelven a estar disponibles como adjuntos de sus releases.
+- 88 pruebas.
+
+## [2.4.0-beta.1 … beta.9] — 2026-11-24 a 2026-12-05 (pre-release)
+
+- **beta.1:** corrección 3D, C/I celular, endurecimiento Tauri/XSS, síntesis en Web Worker, KaTeX, cámaras, paneles móviles y CI multiplataforma.
+- **beta.2 a beta.7:** síntesis conformada fuera de nadir, catálogo Starlink y flota Amazonas, huella celular más realista, perfiles GEO y LEO de servicio, autoapuntado en ruta y textura terrestre 4K.
+- **beta.8:** sección «Escenarios» LTE/5G desde Quilca (Amazonas 5, STARLINK-11200 D2C y 5G NR-NTN Rel-17).
+- **beta.9:** el dock muestra el C/N propio del escenario, las muestras del laboratorio y el CSV guardan la telemetría del escenario, y SIB19 enseña el Doppler bruto y el residual.
+- El detalle está en [docs/registro-cambios.md](docs/registro-cambios.md).
+
 ## [2.3.4] — 2026-11-17
 
 - Quité “Disco visible completo” del modo celular. La cobertura celular queda siempre limitada a Perú, Sudamérica o Europa; para el disco completo está el modo Global.

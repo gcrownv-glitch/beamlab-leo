@@ -904,6 +904,7 @@ export class UI {
     $('lk-throughput').textContent = l.outage
       ? 'sin enlace · C/N bajo el umbral'
       : `≈ ${l.throughputMbps.toFixed(0)} Mbps/haz · ${l.userThroughputMbps.toFixed(1)} Mbps/usuario`;
+    $('lk-throughput').title = `Es/N0 ${l.esN0Db.toFixed(2)} dB · Rs = B/(1+α) = ${l.symbolRateMsps.toFixed(2)} Msps (α = ${l.rolloff.toFixed(2)}) · capacidad = Rs·η`;
     $('lk-range').textContent = d.activeBeam?.target
       ? fmtLatLon(d.activeBeam.target.lat, d.activeBeam.target.lon)
       : `${l.slantKm.toFixed(0)} km`;

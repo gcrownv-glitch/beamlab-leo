@@ -23,6 +23,8 @@ export interface LinkParams {
   implementationMarginDb?: number;
   usersPerBeam?: number;
   coChannelCiDb?: number | null;
+  /** Roll-off α del filtro: B = Rs·(1+α). Por defecto DEFAULT_ROLLOFF. */
+  rolloff?: number;
 }
 
 /** Pérdida básica de transmisión en espacio libre según UIT-R P.525 [dB]. */
@@ -46,22 +48,29 @@ export function reflectorHpbwDeg(diameterM: number, freqGHz: number): number {
 }
 
 /**
- * Umbrales aproximados de C/N para DVB-S2X (AWGN, BER 1e-5) y eficiencia
- * espectral típica. Son valores de referencia docente, no una tabla de
- * certificación de un módem concreto.
+ * Umbrales de Es/N0 y eficiencia espectral de las tablas ETSI (canal AWGN
+ * lineal ideal). Un módem real necesita además un margen de implementación,
+ * que el presupuesto descuenta aparte.
  */
 export const MODCODS = [
-  { name: 'QPSK 1/4', minCnDb: -2.4, spectralEfficiency: 0.49 },
-  { name: 'QPSK 1/2', minCnDb: 1.0, spectralEfficiency: 0.99 },
-  { name: 'QPSK 3/4', minCnDb: 3.8, spectralEfficiency: 1.49 },
-  { name: '8PSK 2/3', minCnDb: 5.5, spectralEfficiency: 1.98 },
-  { name: '8PSK 3/4', minCnDb: 6.8, spectralEfficiency: 2.22 },
-  { name: '16APSK 2/3', minCnDb: 8.5, spectralEfficiency: 2.64 },
-  { name: '16APSK 3/4', minCnDb: 10.5, spectralEfficiency: 3.03 },
-  { name: '32APSK 3/4', minCnDb: 12.8, spectralEfficiency: 3.50 },
-  { name: '32APSK 4/5', minCnDb: 14.5, spectralEfficiency: 4.00 },
-  { name: '64APSK 5/6', minCnDb: 19.5, spectralEfficiency: 5.00 },
+  // `minEsN0Db`: Es/N0 ideal en AWGN para operación casi sin errores con FECFRAME normal (64 800).
+  // `spectralEfficiency`: bit/símbolo (por unidad de Rs, sin pilotos).
+  // DVB-S2: ETSI EN 302 307-1 V1.4.1, Tabla 13. DVB-S2X: ETSI EN 302 307-2 V1.1.1, Tabla 20a.
+  { name: 'QPSK 1/4', minEsN0Db: -2.35, spectralEfficiency: 0.490243 },
+  { name: 'QPSK 1/2', minEsN0Db: 1.0, spectralEfficiency: 0.988858 },
+  { name: 'QPSK 3/4', minEsN0Db: 4.03, spectralEfficiency: 1.487473 },
+  { name: '8PSK 3/5', minEsN0Db: 5.5, spectralEfficiency: 1.779991 },
+  { name: '8PSK 2/3', minEsN0Db: 6.62, spectralEfficiency: 1.980636 },
+  { name: '8PSK 3/4', minEsN0Db: 7.91, spectralEfficiency: 2.228124 },
+  { name: '16APSK 2/3', minEsN0Db: 8.97, spectralEfficiency: 2.637201 },
+  { name: '16APSK 3/4', minEsN0Db: 10.21, spectralEfficiency: 2.966728 },
+  { name: '32APSK 3/4', minEsN0Db: 12.73, spectralEfficiency: 3.703295 },
+  { name: '32APSK 4/5', minEsN0Db: 13.64, spectralEfficiency: 3.951571 },
+  { name: '64APSK 5/6', minEsN0Db: 16.55, spectralEfficiency: 4.933701 },
 ] as const;
+
+/** Roll-off por defecto del filtro coseno alzado (DVB-S2X admite 0,05; 0,10; 0,15; 0,20; 0,25; 0,35). */
+export const DEFAULT_ROLLOFF = 0.05;
 
 /**
  * Frecuencia de subida emparejada para el modelo docente. En Ku se usa
@@ -86,6 +95,10 @@ export interface LinkResult {
   cnDb: number;
   ciDb: number | null;
   sinrDb: number;
+  /** Es/N0 = C/N0 − 10 log10(Rs) [dB], la magnitud que comparan las tablas ETSI. */
+  esN0Db: number;
+  symbolRateMsps: number;
+  rolloff: number;
   gtDbK: number;
   tsysK: number;
   extraLossDb: number;
@@ -177,19 +190,27 @@ export function linkBudget(p: LinkParams): LinkResult {
   const sinrDb = ciDb != null
     ? -10 * Math.log10(Math.pow(10, -cnDb / 10) + Math.pow(10, -ciDb / 10))
     : cnDb;
+  // El canal ocupa B = Rs·(1+α). Los umbrales ETSI están en Es/N0, es decir, con el ruido
+  // integrado en Rs y no en B: Es/N0 = C/N0 − 10 log10(Rs) = C/N + 10 log10(1+α).
+  const rolloff = Math.max(0, Math.min(0.5, p.rolloff ?? DEFAULT_ROLLOFF));
+  const symbolRateHz = bandwidthHz / (1 + rolloff);
+  const esN0Db = cn0DbHz - 10 * Math.log10(symbolRateHz);
+  const sinrEsDb = ciDb != null
+    ? -10 * Math.log10(Math.pow(10, -esN0Db / 10) + Math.pow(10, -ciDb / 10))
+    : esN0Db;
   const implementationMarginDb = Math.max(0, p.implementationMarginDb ?? 1);
-  const effectiveCnDb = sinrDb - implementationMarginDb;
+  const effectiveEsN0Db = sinrEsDb - implementationMarginDb;
   let selected: (typeof MODCODS)[number] | null = null;
   for (const m of MODCODS) {
-    if (effectiveCnDb >= m.minCnDb) selected = m;
+    if (effectiveEsN0Db >= m.minEsN0Db) selected = m;
   }
 
-  const bandwidth = Math.max(0.01, bandwidthHz / 1e6);
-  const throughputMbps = selected ? bandwidth * selected.spectralEfficiency : 0;
+  const symbolRateMsps = Math.max(0.01, symbolRateHz / 1e6);
+  const throughputMbps = selected ? symbolRateMsps * selected.spectralEfficiency : 0;
   const users = Math.max(1, p.usersPerBeam ?? 20);
   const userThroughputMbps = throughputMbps / users;
   const lowest = MODCODS[0];
-  const marginDb = selected ? effectiveCnDb - selected.minCnDb : effectiveCnDb - lowest.minCnDb;
+  const marginDb = selected ? effectiveEsN0Db - selected.minEsN0Db : effectiveEsN0Db - lowest.minEsN0Db;
 
   return {
     fsplDb: fspl,
@@ -202,6 +223,9 @@ export function linkBudget(p: LinkParams): LinkResult {
     cnDb,
     ciDb,
     sinrDb,
+    esN0Db,
+    symbolRateMsps,
+    rolloff,
     gtDbK,
     tsysK,
     extraLossDb,

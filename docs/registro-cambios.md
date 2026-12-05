@@ -8,11 +8,11 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 |---|---|
 | **Repositorio** | `beamlab-leo` |
 | **Commit base auditado** | `25ce657` (`main`, v2.3.4) |
-| **Versión declarada en manifiestos** | `2.4.0-beta.9` *(correcciones de coherencia de la sección «Escenarios»: enlace propio del escenario en el dock, telemetría del escenario en las muestras del laboratorio y SIB19 con Doppler bruto/residual; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
+| **Versión declarada en manifiestos** | `2.4.0-beta.10` *(correcciones de la auditoría de la beta 9: umbrales MODCOD ETSI en Es/N0 con roll-off, potencia propia del escenario C, Tauri opener y guardado binario, CI con lint y `cargo check`, CSP en Pages y descargas 2.3.x restauradas; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
 | **Puntos de recuperación estables** | `stable/v2.3.4-orig` (`25ce657`, v2.3.4 original) · `stable/v2.3.4-tramo2` y tag `checkpoint-tramo-2` (`62d3b68`, Tramos 0–2) · tag/Release `v2.3.4` intacto en GitHub |
-| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.9`) |
-| **Última actualización** | `2026-12-05T01:50:00-05:00` (`2026-12-05T06:50:00Z`) |
-| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **17 archivos / 86 pruebas aprobadas** |
+| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.10`) |
+| **Última actualización** | `2026-12-05T02:15:00-05:00` (`2026-12-05T07:15:00Z`) |
+| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **17 archivos / 88 pruebas aprobadas** · `eslint .` sin errores |
 
 ---
 
@@ -43,7 +43,8 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 | **GEO Amazonas & Ciudades / Beta 6** | `03f7d26` | `2026-11-26T03:37:00-05:00` (`08:37:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Perfiles realistas Amazonas 2/3/5/Nexus, regiones Américas/LatAm/Atlántico, zoom dinámico `(u,v)` en `GainMap`, puntual/celular/conformada circular y poligonal en GEO, ranura GEO libre y selector de 13 ciudades del Perú (`2.4.0-beta.6`) |
 | **Perfiles Reales, Ruta LEO & Tierra 4K / Beta 7** | `a5ece3d` | `2026-11-26T08:52:00-05:00` (`13:52:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Perfiles reales de servicio (`#strict-service` + modo laboratorio), autoapuntado dinámico LEO en ruta con 50 ciudades (`WORLD_CITIES`), cono operativo `≥ 25°`, roles DTH/HTS Amazonas y textura NASA Blue Marble 4K (`2.4.0-beta.7`) |
 | **Sección Escenarios LTE/5G (Informe Quilca) / Beta 8** | `af82d1d` | `2026-11-26T10:19:00-05:00` (`15:19:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Nueva sección dedicada **Escenarios** (`#scenarios-drawer`) con Escenario A (Amazonas 5 Backhaul GEO Ku/Ka), Escenario B (STARLINK-11200 [DTC] NORAD 60310), Escenario C (5G NR-NTN Rel-17 n255/n256 + doble enlace + SIB19), observador Quilca y diagramas de ruta extremo a extremo (`2.4.0-beta.8`) |
-| **Coherencia de escenarios, dock y laboratorio / Beta 9** | *(cabeza de rama)* | `2026-12-05T01:50:00-05:00` (`06:50:00Z`) | `main` | El dock antepone el C/N propio del escenario al modelo genérico; las muestras, el CSV (17 columnas `sc_*`) y la ficha guardan la telemetría del escenario; SIB19 muestra Doppler bruto y residual con aviso en el pico del pase (`2.4.0-beta.9`) |
+| **Coherencia de escenarios, dock y laboratorio / Beta 9** | `dd7bcad` | `2026-12-05T01:50:00-05:00` (`06:50:00Z`) | `main` | El dock antepone el C/N propio del escenario al modelo genérico; las muestras, el CSV (17 columnas `sc_*`) y la ficha guardan la telemetría del escenario; SIB19 muestra Doppler bruto y residual con aviso en el pico del pase (`2.4.0-beta.9`) |
+| **Correcciones de la auditoría / Beta 10** | *(cabeza de rama)* | `2026-12-05T02:15:00-05:00` (`07:15:00Z`) | `main` | MODCOD con umbrales ETSI en Es/N0 y capacidad Rs·η (α = 0,05); escenario C con potencia propia; opener y cuerpo binario en Tauri; `ci.yml`, acciones por SHA y `Cargo.lock`; CSP en Pages; ESLint/Prettier; portables 2.3.1–2.3.4 adjuntos a sus releases (`2.4.0-beta.10`) |
 
 ---
 
@@ -326,6 +327,18 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 - **Laboratorio (`src/core/lab.ts`, `src/lab-sheet.ts`):** `LabSample.scenario` guarda escenario, variante, observador, tramo, elevación, azimut, ρ, τ, FSPL, Doppler (residual y bruto), PIRE, G/T, C/N₀, C/N, ancho de banda y estado SIB19. El CSV agrega 17 columnas (`scenario_id` … `sc_sib19`) antes de `notes`; la ficha PNG/PDF incluye el bloque «Escenario» y rotula el enlace del dock como modelo genérico. El `configHash` incluye el escenario. Las sesiones anteriores (sin `scenario`) se siguen cargando y los ids desconocidos se rechazan.
 - **SIB19 (`src/core/scenarios.ts`):** `sib19Status()` muestra siempre Doppler bruto → residual (factor `SIB19_RESIDUAL_FACTOR = 0.002`); con SIB19 apagado indica cuánto quedaría con la precompensación. Si |f_D| < 1 kHz (pico del pase) avisa que conviene usar −2,5 min o +2,5 min. La celda Doppler muestra `residual (bruto …)`.
 - Verificado con **17 archivos / 86 pruebas** en verde, `tsc --noEmit`, `vite build` e inspección en Edge headless `1600×900` (escenarios A y C, muestra + CSV + ficha PNG).
+
+#### 12. Correcciones de la auditoría técnica (`2.4.0-beta.10`)
+- **Origen:** auditoría completa de la `2.4.0-beta.9` (15 hallazgos; resumen y estado en `docs/auditoria.md`).
+- **Enlace (`src/core/link.ts`):** `MODCODS` usa `minEsN0Db` de ETSI EN 302 307-1 V1.4.1 Tabla 13 y EN 302 307-2 V1.1.1 Tabla 20a (64APSK 5/6 = 16,55 dB) y añade 8PSK 3/5. Se calcula `Es/N0 = C/N0 − 10·log10(Rs)` con `Rs = B/(1+α)` y `DEFAULT_ROLLOFF = 0.05`; la capacidad es `Rs·η`. `LinkResult` expone `esN0Db`, `symbolRateMsps` y `rolloff`; la capacidad del dock muestra Es/N0 y Rs en el tooltip.
+- **Escenario C (`src/core/scenarios.ts`):** `NTN_SERVICE_TX_POWER_W = 25` y `NTN_SERVICE_TX_GAIN_DBI = 28.5`; el C/N ya no cambia con el deslizador genérico.
+- **Tauri (`src/save.ts`, `src-tauri/src/lib.rs`):** `save_export` recibe `tauri::ipc::Request` con cuerpo binario y el nombre en cabecera (`encodeURIComponent`); `installExternalLinkHandler()` abre los `target="_blank"` con `openUrl`. Se quitó `@tauri-apps/plugin-dialog` del frontend.
+- **CI (`.github/workflows/*`):** nuevo `ci.yml` (lint, tipos, pruebas, build y `cargo check`); acciones fijadas por SHA; `desktop.yml` ya no compila la web dos veces (`tauri.ci.conf.json` en Windows); `deploy.yml` inserta la CSP con `scripts/inject-csp.mjs`.
+- **Calidad:** `eslint.config.js` y `.prettierrc.json`; `npm audit` sin avisos (vite 7.3.8, vitest 5.1.2, katex 0.19.1, dompurify 3.5.1).
+- **Ficha:** «Limita: subida/bajada».
+- **Releases:** HTML y ZIP portables de 2.3.1–2.3.4 recuperados del historial y adjuntos a sus releases; `versions.json` apunta a esas URL.
+- No se reescribe el historial de git (hallazgo 14).
+- Verificado con **17 archivos / 88 pruebas** en verde, `eslint .`, `tsc --noEmit`, `vite build` con CSP e inspección en Edge headless.
 
 ---
 

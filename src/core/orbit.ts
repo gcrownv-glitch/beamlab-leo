@@ -64,7 +64,7 @@ export function gmstRad(ms: number): number {
 
 /** Resuelve la ecuación de Kepler M = E - e sin E. */
 export function solveKepler(M: number, e: number): number {
-  let m = ((M % TWO_PI) + TWO_PI) % TWO_PI;
+  const m = ((M % TWO_PI) + TWO_PI) % TWO_PI;
   let E = e < 0.8 ? m : Math.PI;
   for (let k = 0; k < 24; k++) {
     const f = E - e * Math.sin(E) - m;

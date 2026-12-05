@@ -24,6 +24,20 @@ import { drawPatternChart, drawPhaseMap, type PatternPoint } from './charts';
 import { BEAM_HEX, REUSE_LABELS } from './palette';
 import type { CameraMode, Derived, LinkDirection, Mode, PhaseView, Quality, QuantMode, QuantState, ShapedRegionId, SimState, TerminalId } from './state';
 import { buildSample, type LabSample, type LabSession } from './core/lab';
+import {
+  COURSE_SATELLITES,
+  courseOrbitElements,
+  courseSatelliteById,
+  GEO_SATELLITES,
+  GROUND_STATIONS,
+  lab1RowFromOrbit,
+  lab2Table,
+  lab3Row,
+  PRACTICE_COLUMNS,
+  practiceValues,
+  type CourseSatellite,
+  type PracticeKind,
+} from './core/course-labs';
 import { LabStore } from './lab-store';
 import { checkForUpdate, skipVersion, type UpdateInfo } from './update';
 import type { SheetFormat } from './lab-sheet';
@@ -75,6 +89,11 @@ export interface UIHandlers {
   setCellTarget(lat: number, lon: number): void;
   setQuant(patch: Partial<QuantState>): void;
   exportLabSheet(format: SheetFormat, session: LabSession, sample: LabSample | null): Promise<SaveResult>;
+  exportPracticeSheet(kind: PracticeKind, session: LabSession): Promise<SaveResult>;
+  /** Carga en el simulador la órbita de un satélite de las prácticas del curso. */
+  loadCourseOrbit(el: OrbitElements, label: string): void;
+  /** Muestra un satélite GEO apuntando a una estación terrena (Lab. 3). */
+  showGeoLink(satLonDeg: number, latDeg: number, lonDeg: number, label: string): void;
   exportScene(): Promise<SaveResult>;
   setFpsCap(cap: number): void;
   setQuality(quality: Quality): void;
@@ -414,9 +433,13 @@ export class UI {
     $('lab-json').addEventListener('click', () => void this.exportJson());
     $('lab-reset').addEventListener('click', () => this.resetLab());
     ($('lab-import') as HTMLInputElement).addEventListener('change', (e) => this.importLab(e));
-    for (const el of ['lab-title', 'lab-course', 'lab-author', 'lab-notes']) {
-      $(el).addEventListener('input', () => this.saveLabFields());
+    for (const el of ['lab-title', 'lab-course', 'lab-author', 'lab-notes', 'lab-code']) {
+      $(el).addEventListener('input', () => {
+        this.saveLabFields();
+        this.renderVerification();
+      });
     }
+    this.bindPractices();
     $('update-close').addEventListener('click', () => this.hideUpdate());
     $('update-continue').addEventListener('click', () => this.hideUpdate());
     $('update').addEventListener('click', (e) => {
@@ -964,7 +987,9 @@ export class UI {
     (this.el('lab-course') as HTMLInputElement).value = s.course;
     (this.el('lab-author') as HTMLInputElement).value = s.author;
     (this.el('lab-notes') as HTMLTextAreaElement).value = s.notes;
+    (this.el('lab-code') as HTMLInputElement).value = s.studentCode;
     this.renderLab();
+    this.renderPractice();
     this.el('lab').hidden = false;
   }
 
@@ -972,9 +997,154 @@ export class UI {
     this.el('lab').hidden = true;
   }
 
+  private renderVerification() {
+    const code = this.lab.verificationCode;
+    const who = this.lab.session.studentCode ? `${this.lab.session.studentCode} · ` : '';
+    this.el('lab-verification').textContent = `${who}${code}`;
+  }
+
+  private practiceKind: PracticeKind = 'lab1';
+
+  private bindPractices() {
+    const opt = (value: string, text: string): HTMLOptionElement => {
+      const o = document.createElement('option');
+      o.value = value;
+      o.textContent = text;
+      return o;
+    };
+    this.el<HTMLSelectElement>('pr1-sat').replaceChildren(
+      ...COURSE_SATELLITES.filter((s) => s.lab === 1).map((s) => opt(s.id, `${s.name} · ${s.note}`)),
+    );
+    this.el<HTMLSelectElement>('pr2-sat').replaceChildren(
+      ...COURSE_SATELLITES.filter((s) => s.lab === 2 || s.id === 'vela-6').map((s) => opt(s.id, s.name)),
+    );
+    this.el<HTMLSelectElement>('pr3-sat').replaceChildren(...GEO_SATELLITES.map((s) => opt(s.id, s.name)));
+    this.el<HTMLSelectElement>('pr3-station').replaceChildren(...GROUND_STATIONS.map((s) => opt(s.id, s.name)));
+
+    for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('#lab-practice-tabs button'))) {
+      b.addEventListener('click', () => {
+        this.practiceKind = (b.dataset.practice as PracticeKind) ?? 'lab1';
+        this.renderPractice();
+      });
+    }
+    this.el('pr1-load').addEventListener('click', () => this.loadPracticeSatellite(this.selectedSat('pr1-sat')));
+    this.el('pr2-load').addEventListener('click', () => this.loadPracticeSatellite(this.selectedSat('pr2-sat')));
+    this.el('pr1-add').addEventListener('click', () => {
+      const sat = this.selectedSat('pr1-sat');
+      const { el, simTime } = this.practiceOrbit(sat);
+      this.lab.addPractice(lab1RowFromOrbit(sat, el, simTime));
+      this.renderPractice();
+      this.toast(`${sat.name} registrado en la tabla del Laboratorio 1`);
+    });
+    this.el('pr2-calc').addEventListener('click', () => {
+      const sat = this.selectedSat('pr2-sat');
+      const { el } = this.practiceOrbit(sat);
+      const pts = ['pr2-p1', 'pr2-p2', 'pr2-p3', 'pr2-p4'].map((id) => Number((this.el(id) as HTMLInputElement).value));
+      this.lab.setPractice('lab2', lab2Table(sat, el, pts.filter((v) => Number.isFinite(v) && v > 0)));
+      this.renderPractice();
+      this.toast(`Tabla del Laboratorio 2 calculada para ${sat.name}`);
+    });
+    this.el('pr3-load').addEventListener('click', () => {
+      const { sat, station } = this.selectedGeo();
+      this.h.showGeoLink(sat.lonDeg, station.latDeg, station.lonDeg, `${sat.name} → ${station.name}`);
+    });
+    this.el('pr3-add').addEventListener('click', () => {
+      const { sat, station } = this.selectedGeo();
+      const eirp = Number((this.el('pr3-eirp') as HTMLInputElement).value);
+      if (!Number.isFinite(eirp)) {
+        this.toast('Escribe la PIRE leída en satbeams', true);
+        return;
+      }
+      this.lab.addPractice(lab3Row(sat, station, eirp));
+      this.renderPractice();
+      this.toast(`${sat.name} desde ${station.name} registrado`);
+    });
+    this.el('lab-practice-csv').addEventListener('click', async () => {
+      const result = await this.lab.exportPracticeCsv(this.practiceKind);
+      this.notifySave(result, 'CSV de la práctica');
+    });
+    this.el('lab-practice-png').addEventListener('click', async () => {
+      this.saveLabFields();
+      const result = await this.h.exportPracticeSheet(this.practiceKind, this.lab.session);
+      this.notifySave(result, 'Ficha de la práctica');
+    });
+    this.el('lab-practice-clear').addEventListener('click', () => {
+      if (!confirm('¿Borrar las filas de esta práctica?')) return;
+      this.lab.clearPractice(this.practiceKind);
+      this.renderPractice();
+    });
+  }
+
+  private selectedSat(selectId: string): CourseSatellite {
+    return courseSatelliteById((this.el(selectId) as HTMLSelectElement).value);
+  }
+
+  private selectedGeo() {
+    const satId = (this.el('pr3-sat') as HTMLSelectElement).value;
+    const stId = (this.el('pr3-station') as HTMLSelectElement).value;
+    return {
+      sat: GEO_SATELLITES.find((s) => s.id === satId) ?? GEO_SATELLITES[0],
+      station: GROUND_STATIONS.find((s) => s.id === stId) ?? GROUND_STATIONS[0],
+    };
+  }
+
+  /** Órbita del satélite: la que corre en el simulador si ya está cargada, si no se carga. */
+  private practiceOrbit(sat: CourseSatellite): { el: OrbitElements; simTime: number } {
+    const st = this.latestState ?? this.state;
+    const ref = courseOrbitElements(sat, st.simTime);
+    const cur = st.orbit;
+    const loaded = Math.abs(cur.a - ref.a) < 1 && Math.abs(cur.e - ref.e) < 1e-5 && Math.abs(cur.i - ref.i) < 1e-6;
+    if (!loaded) {
+      this.h.loadCourseOrbit(ref, sat.name);
+      return { el: ref, simTime: st.simTime };
+    }
+    return { el: cur, simTime: st.simTime };
+  }
+
+  private loadPracticeSatellite(sat: CourseSatellite) {
+    const st = this.latestState ?? this.state;
+    this.h.loadCourseOrbit(courseOrbitElements(sat, st.simTime), sat.name);
+  }
+
+  private renderPractice() {
+    const kind = this.practiceKind;
+    for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('#lab-practice-tabs button'))) {
+      b.classList.toggle('active', b.dataset.practice === kind);
+    }
+    for (const f of Array.from(document.querySelectorAll<HTMLElement>('.lab-practice-form'))) {
+      f.hidden = f.dataset.form !== kind;
+    }
+    const hints: Record<PracticeKind, string> = {
+      lab1: 'Elige el satélite, cárgalo para verlo en la escena y pulsa Registrar fila. La velocidad es la del instante simulado; la tabla agrega la del perigeo y el apogeo.',
+      lab2: 'Las distancias se miden desde el centro de la Tierra. La tabla compara la ecuación de vis-viva con la velocidad que entrega el propagador del simulador en ese punto.',
+      lab3: 'Escribe la PIRE que muestra satbeams para la huella y la estación. El simulador calcula la geometría, la inclinación del LNB y la antena recomendada para una portadora de −120 dBW en el LNB.',
+    };
+    this.el('lab-practice-hint').textContent = hints[kind];
+    const rows = this.lab.session.practices.filter((p) => p.kind === kind);
+    const table = this.el<HTMLTableElement>('lab-practice-table');
+    const head = document.createElement('tr');
+    for (const c of PRACTICE_COLUMNS[kind]) {
+      const th = document.createElement('th');
+      th.textContent = c.replaceAll('_', ' ');
+      head.append(th);
+    }
+    const body = rows.map((r) => {
+      const tr = document.createElement('tr');
+      for (const v of practiceValues(r)) {
+        const td = document.createElement('td');
+        td.textContent = String(v);
+        tr.append(td);
+      }
+      return tr;
+    });
+    table.replaceChildren(head, ...body);
+    this.renderVerification();
+  }
+
   private renderLab() {
     const s = this.lab.session;
     this.el('lab-session-id').textContent = `${s.id} · v${s.appVersion}`;
+    this.renderVerification();
     this.el('lab-count').textContent = `${s.samples.length} muestra${s.samples.length === 1 ? '' : 's'}`;
     const box = this.el('lab-samples');
     if (!s.samples.length) {
@@ -1022,6 +1192,7 @@ export class UI {
       course: (this.el('lab-course') as HTMLInputElement).value,
       author: (this.el('lab-author') as HTMLInputElement).value,
       notes: (this.el('lab-notes') as HTMLTextAreaElement).value,
+      studentCode: (this.el('lab-code') as HTMLInputElement).value.trim(),
     });
   }
 
@@ -1090,10 +1261,12 @@ export class UI {
       return;
     }
     try {
-      const session = await this.lab.importJson(file);
+      const { session, status } = await this.lab.importJson(file);
       this.labSample = session.samples.at(-1) ?? null;
       this.openLab();
-      this.toast('Sesión cargada');
+      if (status === 'ok') this.toast(`Sesión cargada · código de verificación válido (${session.verification})`);
+      else if (status === 'modified') this.toast('Sesión cargada, pero el código de verificación no coincide: el archivo se editó fuera de BeamLab', true);
+      else this.toast('Sesión cargada (sin código de verificación)');
     } catch (err) {
       this.toast(err instanceof Error ? err.message : 'No se pudo cargar la sesión', true);
     } finally {

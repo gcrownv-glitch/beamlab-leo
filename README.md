@@ -68,6 +68,10 @@ El botón **Lab** abre una sesión de trabajo. La sesión guarda un título, un 
 
 La web y la app Tauri guardan sus sesiones por separado. Para mover una práctica entre ambas, exporta el JSON en una y cárgalo en la otra. Si el contador dice “0 muestras”, la sesión está nueva o vacía.
 
+**Código de estudiante y verificación.** El campo «Código de estudiante» es la etiqueta de autenticación de la sesión. Con ella, la identidad de la sesión, las muestras y las filas de las prácticas se calcula un código `BL-XXXX-XXXX-XXXX` que aparece en el panel, en las fichas y en los CSV. Dos trabajos copiados muestran el mismo código, y al cargar un JSON editado a mano el simulador avisa que el código no coincide. No es una firma criptográfica.
+
+**Prácticas del curso.** La sección «Prácticas del curso» del panel Lab reproduce los Laboratorios 1, 2 y 3 del curso Comunicaciones Móviles y Satelitales: órbitas de ICESAT-2, BEIDOU 3M11, AMAZONAS 2 y VELA 6; velocidad de INTEGRAL en seis puntos; y apuntamiento a Amazonas 5 y Galaxy 3C desde la UCSP y Gobernador Gregores, con la PIRE leída en satbeams. Cada práctica exporta su propio CSV y su ficha.
+
 Los archivos se descargan en la web y se guardan con el diálogo del sistema en Tauri. Después de exportar, la app avisa la ruta y, cuando el formato lo permite, abre el archivo.
 
 ## Descargas
@@ -121,7 +125,7 @@ El motor recibe el estado, propaga la órbita, calcula el patrón y los haces, y
 npm test
 ```
 
-Son 93 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de antena, arreglo y taper, cuantización, síntesis, limitador de FPS, enlace bidireccional con umbrales ETSI y roll-off, presupuesto, escenarios LTE/5G y laboratorio. `npm run lint` pasa ESLint.
+Son 102 pruebas: tiempo y GMST, órbita y J2, geometría del horizonte, base de antena, arreglo y taper, cuantización, síntesis, limitador de FPS, enlace bidireccional con umbrales ETSI y roll-off, presupuesto, escenarios LTE/5G y laboratorio. `npm run lint` pasa ESLint.
 
 En GitHub Actions, `ci.yml` corre lint, tipos, pruebas, build y `cargo check` en cada pull request y en `main`. El build de Tauri (`desktop.yml`) se compila para Ubuntu, Windows y macOS ARM al subir una etiqueta `v*`. Las acciones están fijadas por SHA.
 

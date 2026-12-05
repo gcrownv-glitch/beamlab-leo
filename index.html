@@ -811,6 +811,7 @@
               <label class="lab-field"><span>Título de la práctica</span><input id="lab-title" maxlength="80" /></label>
               <label class="lab-field"><span>Curso / grupo</span><input id="lab-course" maxlength="60" /></label>
               <label class="lab-field"><span>Autor</span><input id="lab-author" maxlength="60" /></label>
+              <label class="lab-field"><span>Código de estudiante (etiqueta de autenticación)</span><input id="lab-code" maxlength="20" placeholder="p. ej. 2021-123456" /></label>
               <label class="lab-field"><span>Observaciones</span><textarea id="lab-notes" rows="3" maxlength="300"></textarea></label>
               <div class="lab-actions">
                 <button class="btn small" id="lab-sample">Tomar muestra</button>
@@ -839,7 +840,55 @@
               <p class="lab-hint"><b>Tomar muestra</b> crea la muestra actual. <b>Ficha PNG/PDF</b> usa la configuración actual (o crea una muestra). <b>Guardar sesión</b> es un respaldo JSON; <b>Cargar</b> reemplaza la sesión actual; <b>Nueva sesión</b> la vacía. Los archivos se abren o se avisa dónde quedaron.</p>
             </div>
             <div class="lab-main">
-              <div class="lab-summary"><span id="lab-session-id"></span><b id="lab-count">0 muestras</b></div>
+              <section class="lab-practice" id="lab-practice" aria-label="Prácticas del curso">
+                <div class="lab-practice-head">
+                  <span class="eyebrow">Prácticas del curso</span>
+                  <div class="segmented three" id="lab-practice-tabs">
+                    <button data-practice="lab1" class="active">Lab 1 · Órbitas</button>
+                    <button data-practice="lab2">Lab 2 · HEO</button>
+                    <button data-practice="lab3">Lab 3 · GEO</button>
+                  </div>
+                </div>
+                <div class="lab-practice-form" data-form="lab1">
+                  <label class="lab-field"><span>Satélite (datos de stuff in space)</span><select id="pr1-sat"></select></label>
+                  <div class="lab-actions">
+                    <button class="btn small" id="pr1-load">Cargar en el simulador</button>
+                    <button class="btn small primary" id="pr1-add">Registrar fila</button>
+                  </div>
+                </div>
+                <div class="lab-practice-form" data-form="lab2" hidden>
+                  <label class="lab-field"><span>Satélite</span><select id="pr2-sat"></select></label>
+                  <div class="lab-practice-points">
+                    <label class="lab-field"><span>Punto 1 · r (km)</span><input id="pr2-p1" type="number" step="1" value="149309" /></label>
+                    <label class="lab-field"><span>Punto 2 · r (km)</span><input id="pr2-p2" type="number" step="1" value="106371" /></label>
+                    <label class="lab-field"><span>Punto 3 · r (km)</span><input id="pr2-p3" type="number" step="1" value="56371" /></label>
+                    <label class="lab-field"><span>Punto 4 · r (km)</span><input id="pr2-p4" type="number" step="1" value="26371" /></label>
+                  </div>
+                  <div class="lab-actions">
+                    <button class="btn small" id="pr2-load">Cargar en el simulador</button>
+                    <button class="btn small primary" id="pr2-calc">Calcular tabla</button>
+                  </div>
+                </div>
+                <div class="lab-practice-form" data-form="lab3" hidden>
+                  <div class="lab-practice-points">
+                    <label class="lab-field"><span>Satélite GEO</span><select id="pr3-sat"></select></label>
+                    <label class="lab-field"><span>Estación terrena</span><select id="pr3-station"></select></label>
+                    <label class="lab-field"><span>PIRE de satbeams (dBW)</span><input id="pr3-eirp" type="number" step="0.1" value="49" /></label>
+                  </div>
+                  <div class="lab-actions">
+                    <button class="btn small" id="pr3-load">Ver en el simulador</button>
+                    <button class="btn small primary" id="pr3-add">Registrar fila</button>
+                  </div>
+                </div>
+                <p class="lab-hint" id="lab-practice-hint"></p>
+                <div class="lab-practice-table"><table id="lab-practice-table"></table></div>
+                <div class="lab-actions">
+                  <button class="btn small ghost" id="lab-practice-csv">CSV de la práctica</button>
+                  <button class="btn small ghost" id="lab-practice-png">Ficha de la práctica</button>
+                  <button class="btn small ghost" id="lab-practice-clear">Borrar tabla</button>
+                </div>
+              </section>
+              <div class="lab-summary"><span id="lab-session-id"></span><span id="lab-verification" title="Código de verificación de la sesión: cambia si se edita o se copia el trabajo"></span><b id="lab-count">0 muestras</b></div>
               <div class="lab-samples" id="lab-samples"></div>
             </div>
           </div>

@@ -2,6 +2,18 @@
 
 Todas las modificaciones relevantes de BeamLab LEO.
 
+## [2.4.0-beta.12] — 2026-12-05 (pre-release)
+
+Laboratorio para el curso.
+
+- **Prácticas del curso** en el panel Lab: reproducen las tablas de los Laboratorios 1, 2 y 3 de Comunicaciones Móviles y Satelitales (UCSP) con los mismos satélites y estaciones. Lab 1: ICESAT-2, BEIDOU 3M11, AMAZONAS 2 y VELA 6 (apogeo, perigeo, inclinación, velocidad, periodo y tipo de órbita). Lab 2: velocidad de INTEGRAL en seis puntos por vis-viva y por el propagador. Lab 3: distancia, elevación, azimut, inclinación del LNB y antena recomendada para Amazonas 5 y Galaxy 3C desde la UCSP y Gobernador Gregores. Cada práctica exporta su CSV y su ficha.
+- **Órbitas HEO** (VELA 6, INTEGRAL) desde las prácticas, con un encuadre de cámara que muestra la elipse completa.
+- **Etiqueta de autenticación y código de verificación**: código del estudiante en la sesión, la ficha y los CSV; el código cambia si el trabajo se copia o se edita, y se comprueba al cargar el JSON.
+- **CSV más completo**: pérdida, pérdidas extra, G/T, T_SYS, Es/N0, C/I y C/(N+I) de cada tramo, distancia y elevación, para recalcular el presupuesto fuera del simulador.
+- El nivel de lóbulo lateral se mide después del primer nulo del lóbulo principal (antes, con taper Hann, se leía la falda del lóbulo principal: −25,6 dB en lugar de −31,9 dB).
+- Al pasar al modo celular o elegir una región, el satélite solo se reubica si la región queda por debajo de 20° de elevación (10° en GEO), y lo avisa; antes se reubicaba siempre en LEO y no se podían comparar modos en el mismo instante.
+- 102 pruebas.
+
 ## [2.4.0-beta.11] — 2026-12-05 (pre-release)
 
 Rendimiento.

@@ -6,7 +6,8 @@
  * usa la misma imagen, así que ambos formatos cuentan la misma historia.
  */
 import type { Derived, LinkDirection, SimState } from './state';
-import type { LabSample, LabSession, ScenarioSnapshot } from './core/lab';
+import { sessionVerificationCode, type LabSample, type LabSession, type ScenarioSnapshot } from './core/lab';
+import { PRACTICE_TITLES, practiceValues, type PracticeKind } from './core/course-labs';
 import { fmtBandwidth, fmtDoppler, scenarioSpecById, type ScenarioId } from './core/scenarios';
 import { APP_VERSION } from './version';
 import { jsPDF } from 'jspdf';
@@ -214,6 +215,7 @@ export function buildLabSheet(
   y = textLine(ctx, fitText(ctx, `${session.course || '—'} · ${session.author || '—'}`, pw - 36, '12px "Segoe UI", system-ui, sans-serif'), px + 18, y, 15, muted);
   y = textLine(ctx, `${session.samples.length} ${session.samples.length === 1 ? 'muestra' : 'muestras'} · v${session.appVersion}`, px + 18, y, 15, muted, '11px "Cascadia Mono", Consolas, monospace');
   if (sample) y = textLine(ctx, `Muestra ${sample.id}`, px + 18, y, 16, amber, '11px "Cascadia Mono", Consolas, monospace');
+  y = textLine(ctx, `${session.studentCode ? `${session.studentCode} · ` : ''}${sessionVerificationCode(session)}`, px + 18, y, 16, amber, '11px "Cascadia Mono", Consolas, monospace');
   y += 4;
 
   const data = buildLabSheetData(state, d, sample);
@@ -275,11 +277,173 @@ export function buildLabSheet(
   ctx.stroke();
   ctx.fillStyle = muted;
   ctx.font = '11px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText('BeamLab LEO · IET UCSP · Jhorel Kennedy Cornejo Cruz', PAD, H - 20);
+  ctx.fillText(`BeamLab LEO · ${session.author || 'sin autor'}${session.studentCode ? ` · ${session.studentCode}` : ''}`, PAD, H - 20);
   ctx.textAlign = 'right';
-  ctx.fillText('Datos locales · sin telemetría', W - PAD, H - 20);
+  ctx.fillText(`Código de verificación ${sessionVerificationCode(session)}`, W - PAD, H - 20);
   ctx.textAlign = 'left';
 
+  return c;
+}
+
+const PRACTICE_HEADERS: Record<PracticeKind, string[]> = {
+  lab1: ['Satélite', 'Apogeo km', 'Perigeo km', 'Incl. °', 'v km/h', 'v perigeo', 'v apogeo', 'Periodo min', 'Tipo de órbita', 'Hora simulada UTC'],
+  lab2: ['Satélite', 'Punto', 'r km', 'v vis-viva km/h', 'v simulador km/h', 't desde perigeo h'],
+  lab3: ['Satélite', 'Lon °', 'Estación', 'Lat °', 'Lon °', 'PIRE dBW', 'Dist. km', 'Elev. °', 'Azim. °', 'LNB °', 'FSPL dB', 'τ ms', 'D req cm', 'D cm', 'G dBi', 'C dBW', 'C/N dB'],
+};
+
+/**
+ * Ficha de una práctica del curso: escena, datos de la sesión con la etiqueta de
+ * autenticación y la tabla completa con los mismos parámetros que pide el docente.
+ */
+export function buildPracticeSheet(kind: PracticeKind, session: LabSession, scene: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  const bg = '#04070d';
+  const panel = '#071421';
+  const line = 'rgba(125, 211, 252, 0.18)';
+  const teal = '#22d3ee';
+  const amber = '#fbbf24';
+  const text = '#dffaff';
+  const muted = '#8aa0b8';
+  const code = sessionVerificationCode(session);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = text;
+  ctx.font = '600 34px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('BeamLab LEO', PAD, 46);
+  ctx.fillStyle = teal;
+  ctx.font = '600 20px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(PRACTICE_TITLES[kind], PAD + 250, 46);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = muted;
+  ctx.font = '13px "Cascadia Mono", Consolas, monospace';
+  ctx.fillText(`v${APP_VERSION} · ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`, W - PAD, 44);
+  ctx.textAlign = 'left';
+
+  // Escena
+  const sx = PAD;
+  const sy = 72;
+  const sw = 900;
+  const sh = 470;
+  ctx.fillStyle = '#02050a';
+  ctx.strokeStyle = line;
+  ctx.fillRect(sx, sy, sw, sh);
+  ctx.strokeRect(sx + 0.5, sy + 0.5, sw, sh);
+  drawContain(ctx, scene, sx, sy, sw, sh);
+
+  // Sesión y autenticación
+  const px = sx + sw + 24;
+  const pw = W - px - PAD;
+  ctx.fillStyle = panel;
+  ctx.fillRect(px, sy, pw, sh);
+  ctx.strokeRect(px + 0.5, sy + 0.5, pw, sh);
+  let y = sy + 34;
+  const kv = (label: string, value: string, color = text): void => {
+    ctx.fillStyle = muted;
+    ctx.font = '12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(label, px + 20, y);
+    ctx.fillStyle = color;
+    ctx.font = '600 13px "Cascadia Mono", Consolas, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(fitText(ctx, value, pw - 170), px + pw - 20, y);
+    ctx.textAlign = 'left';
+    y += 28;
+  };
+  ctx.fillStyle = teal;
+  ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('SESIÓN Y AUTENTICACIÓN', px + 20, y - 8);
+  y += 18;
+  kv('Práctica', session.title || '—');
+  kv('Curso', session.course || '—');
+  kv('Autor', session.author || '—');
+  kv('Código de estudiante', session.studentCode || '—', amber);
+  kv('Sesión', session.id);
+  kv('Creada', session.createdAt.replace('T', ' ').slice(0, 19));
+  kv('Filas registradas', String(session.practices.filter((p) => p.kind === kind).length));
+  y += 10;
+  ctx.fillStyle = muted;
+  ctx.font = '12px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText('Código de verificación', px + 20, y);
+  y += 34;
+  ctx.fillStyle = amber;
+  ctx.font = '600 26px "Cascadia Mono", Consolas, monospace';
+  ctx.fillText(code, px + 20, y);
+  y += 30;
+  ctx.fillStyle = muted;
+  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+  for (const l of [
+    'Resume autor, código, sesión, muestras y filas de la práctica.',
+    'Si el JSON o el CSV se editan a mano, deja de coincidir;',
+    'dos trabajos copiados muestran el mismo código.',
+  ]) {
+    ctx.fillText(l, px + 20, y);
+    y += 16;
+  }
+
+  // Tabla
+  const tx = PAD;
+  const ty = sy + sh + 22;
+  const tw = W - 2 * PAD;
+  const th = H - ty - 56;
+  ctx.fillStyle = panel;
+  ctx.fillRect(tx, ty, tw, th);
+  ctx.strokeRect(tx + 0.5, ty + 0.5, tw, th);
+  const headers = PRACTICE_HEADERS[kind];
+  const rows = session.practices.filter((p) => p.kind === kind).map((p) => practiceValues(p).map((v) => String(v)));
+  ctx.font = '11px "Cascadia Mono", Consolas, monospace';
+  const widths = headers.map((h, i) => Math.max(
+    ctx.measureText(h).width,
+    ...rows.map((r) => ctx.measureText(r[i] ?? '').width),
+  ) + 18);
+  const total = widths.reduce((a, b) => a + b, 0);
+  const scale = total > tw - 24 ? (tw - 24) / total : 1;
+  const cols = widths.map((w) => w * scale);
+  let cy = ty + 26;
+  let cx = tx + 12;
+  ctx.fillStyle = teal;
+  ctx.font = `600 ${Math.max(8, Math.round(11 * scale))}px "Segoe UI", system-ui, sans-serif`;
+  headers.forEach((h, i) => {
+    ctx.fillText(fitText(ctx, h, cols[i] - 6), cx, cy);
+    cx += cols[i];
+  });
+  ctx.strokeStyle = line;
+  ctx.beginPath();
+  ctx.moveTo(tx + 10, cy + 8);
+  ctx.lineTo(tx + tw - 10, cy + 8);
+  ctx.stroke();
+  cy += 28;
+  ctx.font = `${Math.max(8, Math.round(12 * scale))}px "Cascadia Mono", Consolas, monospace`;
+  const maxRows = Math.floor((th - 50) / 24);
+  for (const r of rows.slice(0, maxRows)) {
+    cx = tx + 12;
+    r.forEach((v, i) => {
+      ctx.fillStyle = i === 0 ? text : '#c9f7ff';
+      ctx.fillText(fitText(ctx, v, cols[i] - 6), cx, cy);
+      cx += cols[i];
+    });
+    cy += 24;
+  }
+  if (!rows.length) {
+    ctx.fillStyle = muted;
+    ctx.fillText('Sin filas registradas.', tx + 14, cy);
+  }
+
+  // Pie
+  ctx.strokeStyle = line;
+  ctx.beginPath();
+  ctx.moveTo(PAD, H - 42.5);
+  ctx.lineTo(W - PAD, H - 42.5);
+  ctx.stroke();
+  ctx.fillStyle = muted;
+  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(`BeamLab LEO · ${session.author || 'sin autor'}${session.studentCode ? ` · ${session.studentCode}` : ''}`, PAD, H - 20);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Código de verificación ${code}`, W - PAD, H - 20);
+  ctx.textAlign = 'left';
   return c;
 }
 

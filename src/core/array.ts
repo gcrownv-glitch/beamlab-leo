@@ -434,13 +434,25 @@ export function computeMetrics(cfg: ArrayConfig, grid: PatternGrid, beam: Beam):
   };
   const hpbw = (halfWidth(-1) + halfWidth(1)) * (180 / Math.PI);
 
-  // SLL: máximo lóbulo lateral, empezando después del primer nulo del lóbulo principal.
+  // SLL: máximo lóbulo lateral después del primer nulo del lóbulo principal, a cada lado.
+  // El nulo se detecta cuando la potencia deja de bajar fuera de la mitad del HPBW; así
+  // un taper de lóbulo ancho (Hann) no confunde la falda del lóbulo principal con un lateral.
   let sll = 0;
   const scanMax = Math.min(Math.PI / 2.5, Math.max(0.45, (hpbw * 3 * Math.PI) / 180));
-  for (let k = 0; k < 1400; k++) {
-    const d = scanMax * (k / 1399);
-    if (d * (180 / Math.PI) < hpbw * 1.25) continue;
-    sll = Math.max(sll, powerAtOffset(grid, beam, d, cfg.q, 1), powerAtOffset(grid, beam, d, cfg.q, -1));
+  const halfHpbwRad = (hpbw * Math.PI) / 360;
+  for (const sign of [1, -1]) {
+    let prev = Number.POSITIVE_INFINITY;
+    let pastNull = false;
+    for (let k = 0; k < 1400; k++) {
+      const d = scanMax * (k / 1399);
+      const p = powerAtOffset(grid, beam, d, cfg.q, sign);
+      if (!pastNull) {
+        if (d > halfHpbwRad && p > prev * 1.0001) pastNull = true;
+        prev = p;
+        if (!pastNull) continue;
+      }
+      sll = Math.max(sll, p);
+    }
   }
   const sllDb = 10 * Math.log10(Math.max(sll, 1e-9) / Math.max(peak, 1e-12));
 

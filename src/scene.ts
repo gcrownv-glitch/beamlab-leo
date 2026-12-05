@@ -1386,8 +1386,34 @@ export class SceneView {
     this.bloom.enabled = quality === 'high';
   }
 
+  /**
+   * Encuadra una órbita completa mirando su plano casi de frente. Se usa para las
+   * órbitas HEO de las prácticas del curso, cuyo apogeo queda muy lejos de la Tierra.
+   */
+  fitOrbit(r: Vec3, v: Vec3, apogeeRadiusKm: number): void {
+    const mu = 398600.4418;
+    const rv = new THREE.Vector3(r.x, r.y, r.z);
+    const vv = new THREE.Vector3(v.x, v.y, v.z);
+    const rn = rv.length();
+    const h = rv.clone().cross(vv).normalize();
+    // Vector excentricidad: apunta al perigeo; el centro de la elipse está en -a·e.
+    const eVec = rv.clone().multiplyScalar(vv.lengthSq() - mu / rn).addScaledVector(vv, -rv.dot(vv)).divideScalar(mu);
+    const a = 1 / (2 / rn - vv.lengthSq() / mu);
+    const center = eVec.clone().multiplyScalar(-a * KM);
+    const dist = Math.min(900, Math.max(30, Math.max(a * KM * 3.8, apogeeRadiusKm * KM * 1.6)));
+    this.controls.maxDistance = Math.max(140, dist * 1.5);
+    this.camera.far = Math.max(600, dist * 3);
+    this.camera.updateProjectionMatrix();
+    const tilt = eVec.lengthSq() > 1e-12 ? eVec.clone().normalize() : new THREE.Vector3(1, 0, 0);
+    const dir = h.multiplyScalar(0.94).addScaledVector(tilt.cross(h).normalize(), 0.34).normalize();
+    this.controls.target.copy(center);
+    this.camera.position.copy(center).addScaledVector(dir, dist);
+    this.controls.update();
+  }
+
   /** Centra la vista en el punto subsatelital (dirección ECI del satélite), ajustando distancia para MEO/GEO. */
   setViewToEci(r: Vec3): void {
+    this.controls.maxDistance = 140;
     const raw = new THREE.Vector3(r.x * KM, r.y * KM, r.z * KM);
     const satR = raw.length();
     const dir = raw.normalize();

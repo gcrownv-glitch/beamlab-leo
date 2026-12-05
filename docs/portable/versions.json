@@ -1,8 +1,26 @@
 {
   "schema": 1,
   "latest": "2.3.4",
-  "latestBeta": "2.4.0-beta.11",
+  "latestBeta": "2.4.0-beta.12",
   "versions": [
+    {
+      "version": "2.4.0-beta.12",
+      "channel": "beta",
+      "date": "2026-12-05",
+      "notes": "Beta 12: laboratorio para el curso. Prácticas de los Laboratorios 1, 2 y 3 en el panel Lab (órbitas de ICESAT-2, BEIDOU 3M11, AMAZONAS 2 y VELA 6; velocidad de INTEGRAL; apuntamiento a Amazonas 5 y Galaxy 3C), órbitas HEO, código de estudiante con código de verificación, CSV ampliado y corrección del lóbulo lateral.",
+      "html": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/BeamLabLEO-2.4.0-beta.12.html",
+      "zip": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/BeamLabLEO-2.4.0-beta.12-portable.zip",
+      "release": "https://github.com/gcrownv-glitch/beamlab-leo/releases/tag/v2.4.0-beta.12",
+      "downloads": {
+        "windowsPortable": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/beamlab-leo.exe",
+        "windowsInstaller": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/BeamLab.LEO_2.4.0-beta.12_x64-setup.exe",
+        "linuxAppImage": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/BeamLab.LEO_2.4.0-beta.12_amd64.AppImage",
+        "linuxDeb": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/BeamLab.LEO_2.4.0-beta.12_amd64.deb",
+        "macDmg": "https://github.com/gcrownv-glitch/beamlab-leo/releases/download/v2.4.0-beta.12/BeamLab.LEO_2.4.0-beta.12_aarch64.dmg"
+      },
+      "size": 5112330,
+      "sha256": "a19a70d675e8a3c8dcc6ddabab4875603eca25f0e8d6e9cbb76eb4263dd6ea3a"
+    },
     {
       "version": "2.4.0-beta.11",
       "channel": "beta",

@@ -10,6 +10,7 @@ import type { ArrayConfig } from './array';
 import type { LinkResult } from './link';
 import type { Derived, LinkDirection, SimState } from '../state';
 import { APP_VERSION } from '../version';
+import { PRACTICE_COLUMNS, practiceValues, type PracticeKind, type PracticeRow } from './course-labs';
 
 export const LAB_SCHEMA = 1;
 
@@ -24,6 +25,15 @@ export interface LabSession {
   updatedAt: string;
   appVersion: string;
   samples: LabSample[];
+  /**
+   * Etiqueta de autenticación: código del estudiante. Se imprime en la ficha y en
+   * los CSV junto con el código de verificación de la sesión.
+   */
+  studentCode: string;
+  /** Filas de las prácticas del curso (Laboratorios 1, 2 y 3). */
+  practices: PracticeRow[];
+  /** Código de verificación guardado al exportar la sesión. */
+  verification?: string;
 }
 
 export interface LinkSnapshot {
@@ -35,6 +45,16 @@ export interface LinkSnapshot {
   eirpDbW: number;
   freqGHz: number;
   outage: boolean;
+  /** Datos del presupuesto para recalcularlo fuera del simulador (desde 2.4.0-beta.12). */
+  fsplDb?: number;
+  extraLossDb?: number;
+  gtDbK?: number;
+  tsysK?: number;
+  esN0Db?: number;
+  ciDb?: number | null;
+  sinrDb?: number;
+  slantKm?: number;
+  elevationDeg?: number;
 }
 
 export interface LabSample {
@@ -118,6 +138,15 @@ const linkSnapshot = (l: LinkResult | null): LinkSnapshot | null => l ? {
   eirpDbW: round(l.eirpDbW, 2),
   freqGHz: l.freqGHz,
   outage: l.outage,
+  fsplDb: round(l.fsplDb, 3),
+  extraLossDb: round(l.extraLossDb, 3),
+  gtDbK: round(l.gtDbK, 3),
+  tsysK: round(l.tsysK, 2),
+  esN0Db: round(l.esN0Db, 3),
+  ciDb: l.ciDb == null ? null : round(l.ciDb, 3),
+  sinrDb: round(l.sinrDb, 3),
+  slantKm: round(l.slantKm, 3),
+  elevationDeg: round(l.elevationDeg, 3),
 } : null;
 
 export function id(prefix: string): string {
@@ -139,6 +168,8 @@ export function createSession(): LabSession {
     updatedAt: now,
     appVersion: APP_VERSION,
     samples: [],
+    studentCode: '',
+    practices: [],
   };
 }
 
@@ -257,6 +288,38 @@ function hashString(s: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+/**
+ * Código de verificación de la sesión. Resume el autor, el código del estudiante,
+ * la identidad de la sesión, las muestras y las filas de las prácticas. Dos
+ * trabajos copiados comparten el mismo código, y si alguien edita el JSON o el CSV
+ * a mano el código deja de coincidir al volver a cargarlo. No es una firma
+ * criptográfica: sirve para detectar copias y ediciones, no para impedirlas.
+ */
+export function sessionVerificationCode(session: LabSession): string {
+  const parts = [
+    session.id,
+    session.createdAt,
+    session.author.trim().toLowerCase(),
+    session.studentCode.trim().toLowerCase(),
+    ...session.samples.map((m) => `${m.id}:${m.timestamp}:${m.configHash}`),
+    ...session.practices.map((p) => practiceValues(p).join('|')),
+  ].join('#');
+  const h1 = hashString(parts);
+  const h2 = hashString(`${parts.length}:${parts.split('').reverse().join('')}`);
+  const hex = (h1 + h2).toUpperCase();
+  return `BL-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
+}
+
+/** CSV de una práctica del curso, con la etiqueta de autenticación en cada fila. */
+export function practiceToCsv(session: LabSession, kind: PracticeKind): string {
+  const code = sessionVerificationCode(session);
+  const rows = [[...PRACTICE_COLUMNS[kind], 'autor', 'codigo_estudiante', 'codigo_verificacion'].join(',')];
+  for (const p of session.practices.filter((x) => x.kind === kind)) {
+    rows.push([...practiceValues(p), session.author, session.studentCode, code].map(csvCell).join(','));
+  }
+  return rows.join('\n') + '\n';
+}
+
 export const csvCell = (v: unknown): string => {
   if (v == null) return '';
   if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
@@ -303,6 +366,12 @@ function asBool(v: unknown, label: string): boolean {
   return v;
 }
 
+function optNums(o: Record<string, unknown>, label: string, keys: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of keys) if (o[k] !== undefined) out[k] = asNum(o[k], `${label}.${k}`);
+  return out;
+}
+
 function validateLinkSnapshot(v: unknown, label: string): LinkSnapshot | null {
   if (v === null) return null;
   const o = asRecord(v, label);
@@ -315,6 +384,8 @@ function validateLinkSnapshot(v: unknown, label: string): LinkSnapshot | null {
     eirpDbW: asNum(o.eirpDbW, `${label}.eirpDbW`),
     freqGHz: asNum(o.freqGHz, `${label}.freqGHz`),
     outage: asBool(o.outage, `${label}.outage`),
+    ...optNums(o, label, ['fsplDb', 'extraLossDb', 'gtDbK', 'tsysK', 'esN0Db', 'sinrDb', 'slantKm', 'elevationDeg']),
+    ...(o.ciDb === undefined ? {} : { ciDb: o.ciDb === null ? null : asNum(o.ciDb, `${label}.ciDb`) }),
   };
 }
 
@@ -477,7 +548,48 @@ export function validateLabSession(raw: unknown): LabSession {
     updatedAt: asStr(o.updatedAt, 'updatedAt', 64),
     appVersion: asStr(o.appVersion, 'appVersion', 32),
     samples: o.samples.map((s, i) => validateSample(s, i)),
+    studentCode: o.studentCode === undefined ? '' : asStr(o.studentCode, 'studentCode', 64),
+    practices: o.practices === undefined ? [] : validatePractices(o.practices),
+    verification: o.verification === undefined ? undefined : asStr(o.verification, 'verification', 32),
   };
+}
+
+const MAX_PRACTICE_ROWS = 200;
+
+function validatePractices(raw: unknown): PracticeRow[] {
+  if (!Array.isArray(raw) || raw.length > MAX_PRACTICE_ROWS) {
+    throw new Error(`Lista de prácticas inválida (máximo ${MAX_PRACTICE_ROWS}).`);
+  }
+  return raw.map((v, i) => {
+    const p = `practices[${i}]`;
+    const o = asRecord(v, p);
+    const kind = asStr(o.kind, `${p}.kind`, 8);
+    const num = (k: string): number => asNum(o[k], `${p}.${k}`);
+    const str = (k: string, max = 128): string => asStr(o[k], `${p}.${k}`, max);
+    if (kind === 'lab1') {
+      return {
+        kind, satId: str('satId', 32), satName: str('satName', 64), apogeeKm: num('apogeeKm'), perigeeKm: num('perigeeKm'),
+        incDeg: num('incDeg'), speedKmH: num('speedKmH'), speedPerigeeKmH: num('speedPerigeeKmH'), speedApogeeKmH: num('speedApogeeKmH'),
+        periodMin: num('periodMin'), orbitType: str('orbitType', 64), simTimeIso: str('simTimeIso', 64),
+      };
+    }
+    if (kind === 'lab2') {
+      return {
+        kind, satId: str('satId', 32), point: str('point', 32), distanceKm: num('distanceKm'), visVivaKmH: num('visVivaKmH'),
+        simulatedKmH: num('simulatedKmH'), timeFromPerigeeH: num('timeFromPerigeeH'),
+      };
+    }
+    if (kind === 'lab3') {
+      return {
+        kind, satId: str('satId', 32), satName: str('satName', 64), satLonDeg: num('satLonDeg'), station: str('station', 64),
+        stationLatDeg: num('stationLatDeg'), stationLonDeg: num('stationLonDeg'), eirpDbW: num('eirpDbW'), rangeKm: num('rangeKm'),
+        elevationDeg: num('elevationDeg'), azimuthDeg: num('azimuthDeg'), lnbTiltDeg: num('lnbTiltDeg'), fsplDb: num('fsplDb'),
+        delayMs: num('delayMs'), dishRequiredCm: num('dishRequiredCm'), dishCm: num('dishCm'), dishGainDbi: num('dishGainDbi'),
+        carrierDbW: num('carrierDbW'), cnDb: num('cnDb'),
+      };
+    }
+    throw new Error(`${p}.kind: práctica desconocida.`);
+  });
 }
 
 export const CSV_COLUMNS = [
@@ -488,15 +600,18 @@ export const CSV_COLUMNS = [
   'directivity_dbi', 'gain_dbi', 'hpbw_deg', 'sll_db', 'pointing_deg',
   'dl_cn0', 'dl_cn', 'dl_modcod', 'dl_margin', 'dl_throughput', 'dl_eirp', 'dl_freq',
   'ul_cn0', 'ul_cn', 'ul_modcod', 'ul_margin', 'ul_throughput', 'ul_eirp', 'ul_freq',
+  'dl_fspl', 'dl_extra_loss', 'dl_gt', 'dl_tsys', 'dl_esn0', 'dl_ci', 'dl_sinr',
+  'ul_fspl', 'ul_extra_loss', 'ul_gt', 'ul_tsys', 'ul_esn0', 'ul_ci', 'ul_sinr', 'link_slant_km', 'link_elev_deg',
   'limiting_link', 'beams', 'rf_power_w', 'spectrum_mhz', 'capacity_mbps', 'per_user_mbps',
   'coverage', 'shaped_spill_db',
   'scenario_id', 'scenario_variant', 'sc_observer', 'sc_link', 'sc_elev_deg', 'sc_az_deg', 'sc_slant_km', 'sc_delay_ms',
   'sc_fspl_db', 'sc_doppler_hz', 'sc_raw_doppler_hz', 'sc_eirp_dbw', 'sc_gt_dbk', 'sc_cn0_dbhz', 'sc_cn_db', 'sc_bw_hz', 'sc_sib19',
-  'notes', 'config_hash',
+  'notes', 'config_hash', 'author', 'student_code', 'verification_code',
 ] as const;
 
 export function samplesToCsv(session: LabSession): string {
   const rows = [CSV_COLUMNS.join(',')];
+  const verification = sessionVerificationCode(session);
   for (const s of session.samples) {
     const dl = s.links.downlink;
     const ul = s.links.uplink;
@@ -509,12 +624,14 @@ export function samplesToCsv(session: LabSession): string {
       s.metrics.directivityDbi, s.metrics.gainDbi, s.metrics.hpbwDeg, s.metrics.sllDb, s.metrics.pointingDeg,
       dl?.cn0DbHz, dl?.cnDb, dl?.modcod, dl?.marginDb, dl?.throughputMbps, dl?.eirpDbW, dl?.freqGHz,
       ul?.cn0DbHz, ul?.cnDb, ul?.modcod, ul?.marginDb, ul?.throughputMbps, ul?.eirpDbW, ul?.freqGHz,
+      dl?.fsplDb, dl?.extraLossDb, dl?.gtDbK, dl?.tsysK, dl?.esN0Db, dl?.ciDb, dl?.sinrDb,
+      ul?.fsplDb, ul?.extraLossDb, ul?.gtDbK, ul?.tsysK, ul?.esN0Db, ul?.ciDb, ul?.sinrDb, dl?.slantKm, dl?.elevationDeg,
       s.links.limiting, s.system.beams, s.system.rfPowerW, s.system.spectrumMHz, s.system.capacityMbps, s.system.perUserMbps,
       s.system.coverage, s.shaped?.spillDb,
       sc?.id, sc?.variant, sc?.observer, sc?.linkLabel, sc?.elevationDeg, sc?.azimuthDeg, sc?.slantKm, sc?.delayMs,
       sc?.fsplDb, sc?.dopplerHz, sc?.rawDopplerHz, sc?.eirpDbW, sc?.gtDbK, sc?.cn0DbHz, sc?.cnDb, sc?.bandwidthHz,
       sc ? (sc.sib19 == null ? '' : sc.sib19 ? 'on' : 'off') : null,
-      s.notes, s.configHash,
+      s.notes, s.configHash, session.author, session.studentCode, verification,
     ];
     rows.push(row.map(csvCell).join(','));
   }

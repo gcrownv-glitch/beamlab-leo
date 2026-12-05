@@ -24,7 +24,7 @@ import { regionCenter } from './core/regions';
 import type { ArrayConfig } from './core/array';
 import type { ShapedRegionId } from './state';
 import { runShapedSynthesisJob, type ShapedSynthesisOutput } from './core/synthesis';
-import { buildLabSheet, exportPdf, exportPng, sheetFilename } from './lab-sheet';
+import { buildLabSheet, buildPracticeSheet, exportPdf, exportPng, sheetFilename } from './lab-sheet';
 import { installExternalLinkHandler } from './save';
 import { nextFrameDeadline } from './frame-pacing';
 import SynthWorker from './workers/synth.worker?worker&inline';
@@ -32,6 +32,10 @@ import type { SynthWorkerResponse } from './workers/synth.worker';
 import QuantWorker from './workers/quant.worker?worker&inline';
 import type { QuantWorkerResponse } from './workers/quant.worker';
 import type { QuantJob, QuantJobOutput } from './core/quant-job';
+
+/** Elevación mínima del centro de la región para no reubicar el satélite al cambiar de modo o región. */
+const REGION_MIN_ELEV_LEO_DEG = 20;
+const REGION_MIN_ELEV_GEO_DEG = 10;
 
 const fmtLat = (v: number) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? 'N' : 'S'}`;
 const fmtLon = (v: number) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? 'E' : 'O'}`;
@@ -200,10 +204,12 @@ class App {
         const [lat, lon] = id === 'visible' ? [-12.05, -77.04] : regionCenter(id);
         const der = this.engine.derived;
         const elev = elevationAngle(der.sat.rEcef, lat * DEG, lon * DEG);
-        if (isGeo && elev > 10 * DEG) {
+        // Solo se reubica el satélite si la región no se ve bien desde su posición actual;
+        // así se pueden comparar modos y regiones en el mismo instante.
+        if (elev > (isGeo ? REGION_MIN_ELEV_GEO_DEG : REGION_MIN_ELEV_LEO_DEG) * DEG) {
           this.refresh();
         } else {
-          this.snapToRegion(lat, lon, false);
+          this.snapToRegion(lat, lon, true);
         }
       } else {
         this.refresh();
@@ -325,6 +331,32 @@ class App {
       const name = sheetFilename(sample?.id ?? 'ficha', format);
       return format === 'pdf' ? exportPdf(sheet, name) : exportPng(sheet, name);
     },
+    exportPracticeSheet: (kind, session) => {
+      if (!this.scene) return Promise.resolve({ saved: false, error: 'La escena todavía no está lista.' });
+      const sheet = buildPracticeSheet(kind, session, this.scene.captureCanvas());
+      return exportPng(sheet, sheetFilename(`practica-${kind}`, 'png'));
+    },
+    loadCourseOrbit: (el, label) => {
+      if (this.state.scenarioId) this.engine.setScenarioState({ scenarioId: null });
+      this.state.presetId = 'custom';
+      this.engine.setOrbit(el, 'custom');
+      this.engine.setMode('global');
+      this.refresh();
+      const apo = el.a * (1 + el.e);
+      const sat = this.engine.derived.sat;
+      if (apo > 50000) this.scene?.fitOrbit(sat.r, sat.v, apo);
+      else this.scene?.setViewToEci(sat.r);
+      this.ui.toast(`${label} cargado en el simulador (órbita del laboratorio).`);
+    },
+    showGeoLink: (satLonDeg, latDeg, lonDeg, label) => {
+      if (this.state.scenarioId) this.engine.setScenarioState({ scenarioId: null });
+      this.state.presetId = 'custom';
+      this.engine.setOrbit(geoOrbitAtLongitude(satLonDeg, this.state.simTime), 'custom');
+      this.engine.setMode('spot');
+      this.engine.setSpotTarget(latDeg, lonDeg);
+      this.refresh();
+      this.ui.toast(`${label}: haz puntual hacia la estación terrena.`);
+    },
     setFpsCap: (cap) => this.setFpsCap(cap),
     setQuality: (q) => this.setQuality(q),
     setScenario: (id, variant) => this.applyScenario(id, variant),
@@ -426,8 +458,8 @@ class App {
           const der = this.engine.derived;
           const isGeo = this.state.orbit.a - R_EARTH > 20000;
           const elev = elevationAngle(der.sat.rEcef, lat * DEG, lon * DEG);
-          if (!isGeo || elev <= 10 * DEG) {
-            this.snapToRegion(lat, lon, false);
+          if (elev <= (isGeo ? REGION_MIN_ELEV_GEO_DEG : REGION_MIN_ELEV_LEO_DEG) * DEG) {
+            this.snapToRegion(lat, lon, true);
           }
         }
       } else {

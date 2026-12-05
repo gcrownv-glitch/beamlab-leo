@@ -8,11 +8,11 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 |---|---|
 | **Repositorio** | `beamlab-leo` |
 | **Commit base auditado** | `25ce657` (`main`, v2.3.4) |
-| **Versión declarada en manifiestos** | `2.4.0-beta.11` *(rendimiento: limitador de FPS corregido para monitores de 144 Hz y modo puntual sin tirones con el cálculo cuantizado en un Web Worker; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
+| **Versión declarada en manifiestos** | `2.4.0-beta.12` *(prácticas de los Laboratorios 1–3 del curso en el panel Lab, órbitas HEO, etiqueta de autenticación con código de verificación, CSV ampliado y correcciones de SLL y del reposicionamiento al cambiar de modo; la versión estable `2.3.4` se conserva intacta en `stable/v2.3.4-orig` y `checkpoint-tramo-2`)* |
 | **Puntos de recuperación estables** | `stable/v2.3.4-orig` (`25ce657`, v2.3.4 original) · `stable/v2.3.4-tramo2` y tag `checkpoint-tramo-2` (`62d3b68`, Tramos 0–2) · tag/Release `v2.3.4` intacto en GitHub |
-| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.11`) |
-| **Última actualización** | `2026-12-05T15:00:00-05:00` (`2026-12-05T20:00:00Z`) |
-| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **18 archivos / 93 pruebas aprobadas** · `eslint .` sin errores |
+| **Rama activa** | `main` / `beta` / `rel/tramo-6-devops-beta` (`2.4.0-beta.12`) |
+| **Última actualización** | `2026-12-05T18:00:00-05:00` (`2026-12-05T23:00:00Z`) |
+| **Estado de verificación** | `bump-version.mjs --check` + `tsc --noEmit` + `vite build` + `build-portable.mjs` + verificación visual en Chromium (`1280×720`) en verde · `vitest run`: **19 archivos / 102 pruebas aprobadas** · `eslint .` sin errores |
 
 ---
 
@@ -45,7 +45,8 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 | **Sección Escenarios LTE/5G (Informe Quilca) / Beta 8** | `af82d1d` | `2026-11-26T10:19:00-05:00` (`15:19:00Z`) | `rel/tramo-6-devops-beta` (`main`, `beta`) | Nueva sección dedicada **Escenarios** (`#scenarios-drawer`) con Escenario A (Amazonas 5 Backhaul GEO Ku/Ka), Escenario B (STARLINK-11200 [DTC] NORAD 60310), Escenario C (5G NR-NTN Rel-17 n255/n256 + doble enlace + SIB19), observador Quilca y diagramas de ruta extremo a extremo (`2.4.0-beta.8`) |
 | **Coherencia de escenarios, dock y laboratorio / Beta 9** | `dd7bcad` | `2026-12-05T01:50:00-05:00` (`06:50:00Z`) | `main` | El dock antepone el C/N propio del escenario al modelo genérico; las muestras, el CSV (17 columnas `sc_*`) y la ficha guardan la telemetría del escenario; SIB19 muestra Doppler bruto y residual con aviso en el pico del pase (`2.4.0-beta.9`) |
 | **Correcciones de la auditoría / Beta 10** | `fcf92e0` | `2026-12-05T02:15:00-05:00` (`07:15:00Z`) | `main` | MODCOD con umbrales ETSI en Es/N0 y capacidad Rs·η (α = 0,05); escenario C con potencia propia; opener y cuerpo binario en Tauri; `ci.yml`, acciones por SHA y `Cargo.lock`; CSP en Pages; ESLint/Prettier; portables 2.3.1–2.3.4 adjuntos a sus releases (`2.4.0-beta.10`) |
-| **Rendimiento: límite de FPS y modo puntual / Beta 11** | *(cabeza de rama)* | `2026-12-05T15:00:00-05:00` (`20:00:00Z`) | `main` | El tope de 120 FPS entrega ~120 en monitores de 144 Hz (antes 72); métricas del haz cada 110 ms, máscara de huella acotada en (u, v) y patrón cuantizado en Web Worker (`2.4.0-beta.11`) |
+| **Rendimiento: límite de FPS y modo puntual / Beta 11** | `678641d` | `2026-12-05T15:00:00-05:00` (`20:00:00Z`) | `main` | El tope de 120 FPS entrega ~120 en monitores de 144 Hz (antes 72); métricas del haz cada 110 ms, máscara de huella acotada en (u, v) y patrón cuantizado en Web Worker (`2.4.0-beta.11`) |
+| **Laboratorio para el curso / Beta 12** | *(cabeza de rama)* | `2026-12-05T18:00:00-05:00` (`23:00:00Z`) | `main` | Prácticas de los Laboratorios 1–3 en el panel Lab con CSV y ficha propios; órbitas HEO con encuadre de la elipse; etiqueta de autenticación y código de verificación en sesión, fichas y CSV; CSV con los términos intermedios del presupuesto; SLL medido tras el primer nulo; el satélite solo se reubica si la región queda bajo 20° de elevación (`2.4.0-beta.12`) |
 
 ---
 
@@ -349,6 +350,15 @@ Documento de trazabilidad diseñado para que cualquier persona o agente de IA pu
 - **Cuantización (`src/core/quant-job.ts`, `src/workers/quant.worker.ts`):** patrón cuantizado e ideal (97×97 o 129×129), cortes de 481 puntos y directividades en un Web Worker. El primer cálculo y los cambios explícitos siguen siendo síncronos; sin worker (pruebas, webviews restrictivos) todo corre en el hilo principal.
 - **Medición (Edge, Radeon RX 9070 XT, 3440×1440, modo puntual, 15–20 s sin límite):** cuadros de más de 33 ms: 27 → 0; peor cuadro: 50 → 22,5 ms. Con tope 120 en el monitor de 144 Hz: 64 → 119 FPS.
 - Verificado con **18 archivos / 93 pruebas** (limitador a 144/165/240 Hz, máscara idéntica píxel a píxel con y sin recuadro en siete instantes del pase, incluido el cruce del horizonte, cálculo cuantizado asíncrono), `eslint .`, `tsc --noEmit` y `vite build`.
+
+#### 14. Laboratorio para el curso (`2.4.0-beta.12`)
+- **Origen:** informe técnico del curso Comunicaciones Móviles y Satelitales (UCSP, 2026-2): el modo laboratorio debía complementar los Laboratorios 1, 2 y 3 del docente sin cambiar su forma de trabajo.
+- **Prácticas (`src/core/course-labs.ts`, `src/ui.ts`, `index.html`):** `COURSE_SATELLITES` con apogeo, perigeo e inclinación de stuff in space; `lab1RowFromOrbit()` (tipo de órbita con `classifyOrbit()`), `lab2Table()` (vis-viva y velocidad del propagador en el radio pedido con `speedAtRadius()`) y `lab3Row()` (geometría con `observerLookAngles()`, inclinación del LNB, antena recomendada para una portadora de −120 dBW con η = 0,65 y 0,5 dB de tolerancia, C/N en 36 MHz con la T_SYS del terminal). Cada práctica exporta CSV (`practiceToCsv()`) y ficha (`buildPracticeSheet()`).
+- **Autenticación (`src/core/lab.ts`, `src/lab-store.ts`):** `LabSession.studentCode`, `practices` y `verification`; `sessionVerificationCode()` resume autor, código, sesión, muestras y filas; `importJson()` devuelve `ok`, `modified` o `unsigned`. Las sesiones anteriores se siguen cargando.
+- **CSV de muestras:** 19 columnas nuevas (`dl_fspl` … `link_elev_deg`, `author`, `student_code`, `verification_code`); 91 en total.
+- **Escena (`src/scene.ts`):** `fitOrbit()` encuadra la elipse completa de las órbitas HEO usando el vector excentricidad.
+- **Correcciones encontradas al verificar con Python:** `computeMetrics()` busca el lóbulo lateral después del primer nulo (Hann 16×16 al nadir: −31,95 dB, igual que el cálculo independiente); `setMode('cellular')` y `setRegion()` solo reubican el satélite si el centro de la región queda bajo 20° de elevación (10° en GEO) y lo avisan.
+- Verificado con **19 archivos / 102 pruebas**, `eslint .`, `tsc --noEmit`, `vite build` e inspección en Edge (prácticas, HEO, fichas, CSV y recarga del JSON con edición detectada).
 
 ---
 
